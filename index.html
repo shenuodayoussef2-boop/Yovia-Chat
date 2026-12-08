@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/yovia.css?v=18">
+<link rel="stylesheet" href="assets/css/yovia.css?v=19">
 </head>
 <body>
 
@@ -541,6 +541,7 @@
 
         <div class="auth-step" id="auth-link-step" hidden>
           <div class="auth-sub">ربط الجهاز ده بحسابك</div>
+          <canvas class="auth-link-qr" id="auth-link-qr" width="232" height="232" aria-label="كود QR للربط"></canvas>
           <div class="auth-link-code" id="auth-link-code" dir="ltr">…</div>
           <div class="auth-note">افتح يوفيا شات على الموبايل، الإعدادات ← الأجهزة المرتبطة ← ربط جهاز جديد، واكتب الكود ده. الكود صالح لدقيقتين، وبيتقفل بعد أول استخدام.</div>
           <div class="auth-err" id="auth-link-err" hidden></div>
@@ -595,8 +596,9 @@
 </div>
 
 <script>window.YOVIA_API_URL = window.location.origin;</script>
-<script src="assets/js/push.js?v=18"></script>
-<script src="assets/js/api.js?v=18"></script>
-<script src="assets/js/app.js?v=18"></script>
+<script src="assets/js/push.js?v=19"></script>
+<script src="assets/js/qrcode.js?v=19"></script>
+    <script src="assets/js/api.js?v=19"></script>
+<script src="assets/js/app.js?v=19"></script>
 </body>
 </html>

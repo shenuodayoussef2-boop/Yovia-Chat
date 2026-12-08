@@ -1010,3 +1010,10 @@ button.cam-badge:hover { background: var(--slate-2); }
   font-size: 30px; letter-spacing: 6px; font-weight: 600; color: var(--gold);
   direction: ltr; margin: 10px 0 6px;
 }
+
+/* QR shown by a browser waiting to be linked */
+.auth-link-qr {
+  width: 232px; height: 232px; display: block; margin: 6px auto 2px;
+  background: #fff; border-radius: 14px; padding: 10px; box-sizing: border-box;
+}
+.auth-link-qr[hidden] { display: none; }

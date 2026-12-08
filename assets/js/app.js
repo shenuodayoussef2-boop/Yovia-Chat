@@ -511,6 +511,22 @@
     var hash = window.location.hash || '#/chats';
     var match;
 
+    // #/link?code=… : the QR was scanned. If we are signed in, open the approve form filled in.
+    var linkMatch = hash.match(/^#\/link\?(?:[^#]*&)?code=([A-Za-z0-9]{4,12})/);
+    if (linkMatch) {
+      var scannedCode = linkMatch[1].toUpperCase();
+      if (state.session && server.on) {
+        currentId = null;
+        show('detail');
+        renderDetail('devices');
+        prefillDeviceLink(scannedCode);
+        try { history.replaceState(null, '', location.pathname + location.search + '#/detail/devices'); } catch (err) {}
+        return;
+      }
+      showAuth();
+      return;
+    }
+
     if ((match = hash.match(/^#\/chat\/([^/]+)$/))) {
       openThread(decodeURIComponent(match[1]));
       return;
@@ -825,6 +841,50 @@
     }).then(function () { btn.disabled = false; });
   }
 
+  /** Draws the linking QR locally on a canvas: no external service. */
+  function drawLinkQr(text) {
+    var canvas = document.getElementById('auth-link-qr');
+    if (!canvas) return;
+    if (typeof qrcode !== 'function') { canvas.hidden = true; return; }
+    try {
+      var qr = qrcode(0, 'L');
+      qr.addData(text);
+      qr.make();
+      var count = qr.getModuleCount();
+      var size = canvas.width;
+      var cell = Math.max(1, Math.floor((size - 24) / count));
+      var offset = Math.round((size - cell * count) / 2);
+      var ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, size, size);
+      ctx.fillStyle = '#0d0e12';
+      for (var r = 0; r < count; r++) {
+        for (var c = 0; c < count; c++) {
+          if (qr.isDark(r, c)) ctx.fillRect(offset + c * cell, offset + r * cell, cell, cell);
+        }
+      }
+      canvas.hidden = false;
+    } catch (err) {
+      canvas.hidden = true;
+    }
+  }
+
+  /** Fills the approve form after a QR deep link opened the app. */
+  function prefillDeviceLink(code) {
+    var form = document.getElementById('device-link-form');
+    var input = document.getElementById('device-link-code');
+    var err = document.getElementById('device-link-err');
+    if (!form || !input) return;
+    form.hidden = false;
+    input.value = code;
+    if (err) err.hidden = true;
+    setTimeout(function () {
+      try { form.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) {}
+      var btn = document.getElementById('device-link-approve');
+      if (btn) btn.focus();
+    }, 150);
+  }
+
   function stopLinkPoll() {
     if (authLinkTimer) {
       clearInterval(authLinkTimer);
@@ -845,6 +905,8 @@
       if (authSetStep) authSetStep.hidden = true;
       authLinkStep.hidden = false;
       authLinkCode.textContent = res.code;
+      var linkUrl = new URL('#/link?code=' + res.code, location.href).href;
+      drawLinkQr(linkUrl);
       stopLinkPoll();
 
       var deadline = Date.now() + ((Number(res.expires_in) || 120) * 1000);
@@ -2647,7 +2709,7 @@
 
   /* The service worker caches the shell, so a plain reload can run an old build.
      Compare this build with the one the server ships and take the new one at once. */
-  var BUILD = 'v18';
+  var BUILD = 'v19';
 
   function checkBuild() {
     if (!window.fetch) return;
