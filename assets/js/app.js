@@ -2369,9 +2369,14 @@
     renderList();
   }
 
+  var lastClearAt = 0;
+
   function pollChats() {
     if (!server.on) return Promise.resolve();
+    var startedAt = Date.now();
     return YoviaApi.chats().then(function (res) {
+      // A response that left before the clear can still carry the old chat.
+      if (startedAt < lastClearAt) return;
       mergeChats((res && res.chats) || []);
     }).catch(function () {});
   }
@@ -2453,12 +2458,14 @@
     if (chatMenu) chatMenu.hidden = true;
     if (!conv) return;
     var finish = function () {
+      lastClearAt = Date.now();
       state.conversations = state.conversations.filter(function (c) { return c.id !== conv.id; });
       currentId = null;
       save();
       renderList();
       window.location.hash = '#/chats';
       toast('المحادثة اتمسحت عندك');
+      pollChats();
     };
     if (!conv.server || !server.on) { finish(); return; }
     YoviaApi.clearChat(conv.id).then(finish).catch(function (err) {
