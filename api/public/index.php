@@ -56,6 +56,11 @@ $routes = [
     ['POST',   '#^/api/statuses/([0-9a-fA-F-]{36})/view$#',          'MiscController::markViewed'],
     ['GET',    '#^/api/statuses/([0-9a-fA-F-]{36})/views$#',         'MiscController::viewers'],
     ['POST',   '#^/api/statuses/([0-9a-fA-F-]{36})/react$#',         'MiscController::reactToStatus'],
+    ['GET',    '#^/api/stickers$#',                                  'StickersController::index'],
+    ['POST',   '#^/api/stickers/packs$#',                            'StickersController::createPack'],
+    ['POST',   '#^/api/stickers$#',                                  'StickersController::upload'],
+    ['DELETE', '#^/api/stickers/([0-9a-fA-F-]{36})$#',               'StickersController::destroy'],
+
     ['DELETE', '#^/api/statuses/([0-9a-fA-F-]{36})/react$#',         'MiscController::unreactToStatus'],
     ['GET',    '#^/api/push/key$#',                                  'PushController::key'],
     ['POST',   '#^/api/push/subscribe$#',                            'PushController::subscribe'],
