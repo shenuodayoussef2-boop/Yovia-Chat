@@ -2237,7 +2237,7 @@
 
   /* The service worker caches the shell, so a plain reload can run an old build.
      Compare this build with the one the server ships and take the new one at once. */
-  var BUILD = 'v14';
+  var BUILD = 'v15';
 
   function checkBuild() {
     if (!window.fetch) return;
