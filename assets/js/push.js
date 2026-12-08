@@ -30,9 +30,26 @@
     });
   }
 
+  var hadController = !!(navigator.serviceWorker && navigator.serviceWorker.controller);
+  var reloadingForUpdate = false;
+
+  // A new build took over: reload once so the page runs the new files, not the cached ones.
+  if (navigator.serviceWorker && navigator.serviceWorker.addEventListener) {
+    navigator.serviceWorker.addEventListener('controllerchange', function () {
+      if (!hadController) { hadController = true; return; }
+      if (reloadingForUpdate) return;
+      reloadingForUpdate = true;
+      window.location.reload();
+    });
+  }
+
   function register() {
     if (!('serviceWorker' in navigator) || location.protocol === 'file:') return Promise.resolve(null);
-    return navigator.serviceWorker.register('sw.js').catch(function () { return null; });
+    return navigator.serviceWorker.register('sw.js').then(function (reg) {
+      // Ask for a new sw.js on every load, so a plain reload is enough to pick up a deploy.
+      try { reg.update(); } catch (err) {}
+      return reg;
+    }).catch(function () { return null; });
   }
 
   function enable(options) {

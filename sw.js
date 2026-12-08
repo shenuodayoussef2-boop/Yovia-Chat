@@ -1,6 +1,6 @@
 /* Yovia Chat service worker: offline shell + Web Push notifications. */
 
-var VERSION = 'yovia-chat-v13';
+var VERSION = 'yovia-chat-v14';
 var SHELL = [
   './',
   './index.html',
@@ -40,7 +40,11 @@ self.addEventListener('fetch', function (event) {
   if (url.pathname === '/api' || url.pathname.indexOf('/api/') === 0) return;
 
   if (request.mode === 'navigate') {
-    event.respondWith(fetch(request).catch(function () { return caches.match('./index.html'); }));
+    // Never answer a page load from the HTTP cache: a normal reload must get the current build.
+    event.respondWith(
+      fetch(request.url, { cache: 'no-store', credentials: 'same-origin' })
+        .catch(function () { return caches.match('./index.html'); })
+    );
     return;
   }
 

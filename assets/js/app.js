@@ -2235,6 +2235,42 @@
     }
   };
 
+  /* The service worker caches the shell, so a plain reload can run an old build.
+     Compare this build with the one the server ships and take the new one at once. */
+  var BUILD = 'v14';
+
+  function checkBuild() {
+    if (!window.fetch) return;
+    fetch('sw.js?ts=' + Date.now(), { cache: 'no-store' })
+      .then(function (res) { return res.ok ? res.text() : ''; })
+      .then(function (text) {
+        var match = /VERSION\s*=\s*'yovia-chat-([^']+)'/.exec(text || '');
+        if (!match || match[1] === BUILD) return;
+        try {
+          if (sessionStorage.getItem('yovia-build') === match[1]) return;
+          sessionStorage.setItem('yovia-build', match[1]);
+        } catch (err) {}
+        var jobs = [];
+        if (window.caches && caches.keys) {
+          jobs.push(caches.keys().then(function (keys) {
+            return Promise.all(keys.map(function (key) { return caches.delete(key); }));
+          }));
+        }
+        if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
+          jobs.push(navigator.serviceWorker.getRegistrations().then(function (regs) {
+            return Promise.all(regs.map(function (reg) { return reg.unregister(); }));
+          }));
+        }
+        Promise.all(jobs).catch(function () {}).then(function () { window.location.reload(); });
+      })
+      .catch(function () {});
+  }
+
+  checkBuild();
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden) checkBuild();
+  });
+
   bootServer();
   route();
   if (!state.session) showAuth();
