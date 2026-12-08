@@ -1934,6 +1934,7 @@
     }).then(function () {
       server.on = true;
       if (state.session) auth.hidden = true;
+      route();   // the first paint can run before /api/me answers, so paint again with the real profile
       startServerPoll();
       startCallPolling();
       if (window.YoviaPush) window.YoviaPush.enable({ token: YoviaApi.token(), base: YoviaApi.base(), quiet: true });
