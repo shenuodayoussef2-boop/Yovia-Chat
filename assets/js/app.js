@@ -284,6 +284,13 @@
       time.className = 'chat-time';
       time.textContent = listTime(conv.updatedAt);
       end.appendChild(time);
+      if (conv.muted) {
+        var muteIcon = document.createElement('span');
+        muteIcon.className = 'chat-muted';
+        muteIcon.setAttribute('aria-label', 'مكتومة');
+        muteIcon.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h3l4 3.2V6.3L7 9.5z"/><path d="M15.5 9.5 20 15M20 9.5 15.5 15"/></svg>';
+        end.appendChild(muteIcon);
+      }
       if (conv.unread > 0) {
         var badge = document.createElement('span');
         badge.className = 'badge';
@@ -1275,6 +1282,14 @@
   });
   document.getElementById('thread-more').addEventListener('click', function () {
     if (!currentId) return;
+    var conv = find(currentId);
+    var muted = !!(conv && conv.muted);
+    ['chat-mute-8h', 'chat-mute-1w', 'chat-mute-always'].forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el) { el.hidden = muted; }
+    });
+    var unmuteRow = document.getElementById('chat-unmute');
+    if (unmuteRow) { unmuteRow.hidden = !muted; }
     chatMenu.hidden = false;
   });
 
@@ -2884,7 +2899,12 @@
     state.conversations.forEach(function (c) { byId[c.id] = c; });
     state.conversations = chats.map(function (chat) {
       var conv = byId[chat.id];
-      if (!conv) return convFromChat(chat);
+      if (!conv) {
+        var fresh = convFromChat(chat);
+        fresh.muted = !!chat.muted;
+        return fresh;
+      }
+      conv.muted = !!chat.muted;
       conv.name = chat.display_name || chat.title || conv.name;
       conv.isGroup = chat.kind === 'group';
       conv.photo = chat.display_avatar_url || null;
@@ -3023,6 +3043,30 @@
     document.getElementById('msg-cancel').addEventListener('click', closeMsgMenu);
     msgMenu.addEventListener('click', function (event) { if (event.target === msgMenu) closeMsgMenu(); });
   }
+
+  function setChatMuted(body) {
+    var conv = find(currentId);
+    if (!conv || !conv.server) { toast('الكتم بيحتاج تكون متوصل بالحساب'); return; }
+    YoviaApi.muteChat(conv.id, body).then(function (res) {
+      conv.muted = !!(res && res.muted);
+      if (chatMenu) { chatMenu.hidden = true; }
+      renderList();
+      toast(conv.muted ? 'المحادثة اتكتمت' : 'الكتم اتلغى');
+    }).catch(function (e) {
+      toast((e && e.message) ? e.message : 'مش قادر أغيّر الكتم دلوقتي');
+    });
+  }
+
+  [['chat-mute-8h', { duration: '8h' }], ['chat-mute-1w', { duration: '1w' }],
+   ['chat-mute-always', { duration: 'always' }], ['chat-unmute', { muted: false }]].forEach(function (pair) {
+    var el = document.getElementById(pair[0]);
+    if (el) {
+      el.addEventListener('click', function (event) {
+        event.preventDefault();
+        setChatMuted(pair[1]);
+      });
+    }
+  });
 
   if (chatMenu) {
     document.getElementById('chat-clear').addEventListener('click', clearChat);

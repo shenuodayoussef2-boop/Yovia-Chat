@@ -1243,3 +1243,7 @@ body #status-views-sheet { z-index: 55; }
   #panel-sheet .sheet-body { overflow-y: auto; }
   #panel-sheet .panel-pane .emoji-panel { max-height: 34vh; }
 }
+
+/* muted chat marker in the list */
+.chat-muted { display: inline-flex; width: 15px; height: 15px; color: var(--muted, #93a0b8); margin-top: 3px; }
+.chat-muted svg { width: 100%; height: 100%; }

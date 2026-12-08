@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/yovia.css?v=30">
+<link rel="stylesheet" href="assets/css/yovia.css?v=31">
 </head>
 <body>
 
@@ -416,6 +416,18 @@
         <div class="sheet-grab"></div>
         <div class="sheet-body">
           <div class="rows">
+            <button class="row" type="button" id="chat-mute-8h">
+              <span class="row-txt"><span class="row-title">اكتم 8 ساعات</span><span class="row-sub">الإشعارات هتتوقف 8 ساعات</span></span>
+            </button>
+            <button class="row" type="button" id="chat-mute-1w">
+              <span class="row-txt"><span class="row-title">اكتم أسبوع</span><span class="row-sub">الإشعارات هتتوقف أسبوع</span></span>
+            </button>
+            <button class="row" type="button" id="chat-mute-always">
+              <span class="row-txt"><span class="row-title">اكتم دايماً</span><span class="row-sub">الإشعارات هتتوقف لحد ما ترجع تفتحها</span></span>
+            </button>
+            <button class="row" type="button" id="chat-unmute" hidden>
+              <span class="row-txt"><span class="row-title">إلغاء الكتم</span><span class="row-sub">الإشعارات هترجع زي الأول</span></span>
+            </button>
             <button class="row danger" type="button" id="chat-clear">
               <span class="row-txt"><span class="row-title">امسح المحادثة عندي</span><span class="row-sub">هتتمسح من عندك بس، الطرف التاني هيفضل شايفها</span></span>
             </button>
@@ -711,9 +723,9 @@
 </div>
 
 <script>window.YOVIA_API_URL = window.location.origin;</script>
-<script src="assets/js/push.js?v=30"></script>
-<script src="assets/js/qrcode.js?v=30"></script>
-    <script src="assets/js/api.js?v=30"></script>
-<script src="assets/js/app.js?v=30"></script>
+<script src="assets/js/push.js?v=31"></script>
+<script src="assets/js/qrcode.js?v=31"></script>
+    <script src="assets/js/api.js?v=31"></script>
+<script src="assets/js/app.js?v=31"></script>
 </body>
 </html>
