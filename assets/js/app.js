@@ -14,7 +14,7 @@
   /* ---------------- state ---------------- */
 
   function blank() {
-    return { conversations: [], statuses: [], calls: [], session: null, settings: Object.assign({}, DEFAULTS) };
+    return { conversations: [], statuses: [], calls: [], session: null, profile: { photo: null }, settings: Object.assign({}, DEFAULTS) };
   }
 
   function load() {
@@ -28,6 +28,7 @@
             statuses: Array.isArray(parsed.statuses) ? parsed.statuses : [],
             calls: Array.isArray(parsed.calls) ? parsed.calls : [],
             session: parsed.session || null,
+            profile: Object.assign({ photo: null }, parsed.profile || {}),
             settings: Object.assign({}, DEFAULTS, parsed.settings || {})
           };
         }
@@ -39,7 +40,13 @@
   var state = load();
 
   function save() {
-    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (err) { /* private mode */ }
+    try {
+      localStorage.setItem(KEY, JSON.stringify(state));
+      return true;
+    } catch (err) {
+      toast('مساحة التخزين اتملت، امسح صورة أو محادثة');
+      return false;
+    }
   }
 
   function uid() {
@@ -149,10 +156,8 @@
   function preview(conv) {
     var m = lastMessage(conv);
     if (!m) return conv.isGroup ? 'جروب جديد' : 'محادثة جديدة';
-    if (conv.isGroup) {
-      return (m.dir === 'out' ? 'أنت: ' : (m.sender ? m.sender + ': ' : '')) + m.text;
-    }
-    return (m.dir === 'out' ? 'أنت: ' : '') + m.text;
+    var prefix = m.dir === 'out' ? 'أنت: ' : (conv.isGroup && m.sender ? m.sender + ': ' : '');
+    return prefix + (m.image ? 'صورة' : m.text);
   }
 
   function membersLabel(conv) {
@@ -165,19 +170,33 @@
     el.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><circle cx="9" cy="9" r="3.2"/><path d="M3.5 19c.6-3 2.8-4.6 5.5-4.6s4.9 1.6 5.5 4.6"/><path d="M16 7.2a3 3 0 0 1 0 5.6M17.5 14.7c1.7.6 2.8 2 3.2 4.3"/></svg>';
   }
 
-  function avatarNode(conv, sizeClass) {
-    var el = document.createElement('span');
-    el.className = 'avatar ' + sizeClass;
-    if (conv.isGroup) { groupAvatar(el); return el; }
+  function paintAvatar(el, conv) {
+    el.innerHTML = '';
+    el.classList.remove('avatar-mark', 'avatar-group', 'avatar-photo');
+    if (conv.photo) {
+      el.classList.add('avatar-photo');
+      var photo = document.createElement('img');
+      photo.src = conv.photo;
+      photo.alt = '';
+      el.appendChild(photo);
+      return;
+    }
+    if (conv.isGroup) { groupAvatar(el); return; }
     if (conv.id === ASSISTANT_ID) {
       el.classList.add('avatar-mark');
       var img = document.createElement('img');
       img.src = 'assets/img/logo.svg';
       img.alt = '';
       el.appendChild(img);
-    } else {
-      el.textContent = (conv.name || '؟').trim().charAt(0);
+      return;
     }
+    el.textContent = (conv.name || '؟').trim().charAt(0);
+  }
+
+  function avatarNode(conv, sizeClass) {
+    var el = document.createElement('span');
+    el.className = 'avatar ' + sizeClass;
+    paintAvatar(el, conv);
     return el;
   }
 
@@ -278,20 +297,8 @@
     threadName.textContent = conv.name;
     threadStatus.textContent = conv.isGroup ? membersLabel(conv)
       : (conv.id === ASSISTANT_ID ? 'متصل دلوقتي' : 'آخر ظهور قريب');
-    threadAvatar.innerHTML = '';
-    threadAvatar.classList.remove('avatar-group');
-    if (conv.isGroup) {
-      groupAvatar(threadAvatar);
-    } else if (conv.id === ASSISTANT_ID) {
-      threadAvatar.classList.add('avatar-mark');
-      var img = document.createElement('img');
-      img.src = 'assets/img/logo.svg';
-      img.alt = '';
-      threadAvatar.appendChild(img);
-    } else {
-      threadAvatar.classList.remove('avatar-mark');
-      threadAvatar.textContent = (conv.name || '؟').trim().charAt(0);
-    }
+    threadAvatar.className = 'avatar avatar-xs';
+    paintAvatar(threadAvatar, conv);
 
     threadEl.innerHTML = '';
 
@@ -323,7 +330,22 @@
         who.textContent = m.sender;
         bubble.appendChild(who);
       }
-      bubble.appendChild(document.createTextNode(m.text));
+      if (conv.isGroup && m.dir === 'out') {
+        var mineLabel = document.createElement('span');
+        mineLabel.className = 'bubble-sender bubble-sender-me';
+        mineLabel.textContent = 'أنت';
+        bubble.appendChild(mineLabel);
+      }
+      if (m.image) {
+        bubble.classList.add('has-image');
+        var pic = document.createElement('img');
+        pic.className = 'bubble-img';
+        pic.src = m.image;
+        pic.alt = 'صورة';
+        pic.addEventListener('click', function () { openLightbox(m.image); });
+        bubble.appendChild(pic);
+      }
+      if (m.text) bubble.appendChild(document.createTextNode(m.text));
       var meta = document.createElement('span');
       meta.className = 'meta';
       meta.appendChild(document.createTextNode(timeOf(m.ts)));
@@ -479,6 +501,8 @@
     renderList();
     renderStatus();
     renderCalls();
+
+    renderProfileAvatar();
 
     var profilePhone = document.getElementById('profile-phone');
     if (profilePhone) {
@@ -789,7 +813,16 @@
     ring.className = 'status-ring' + (list.length ? ' has' : '') + (mine && list.length ? ' mine' : '');
     var av = document.createElement('span');
     av.className = 'avatar avatar-md' + (mine ? ' avatar-gold' : '');
-    av.textContent = mine ? 'ي' : (name || '؟').trim().charAt(0);
+    var myPhoto = mine && state.profile && state.profile.photo;
+    if (myPhoto) {
+      av.classList.add('avatar-photo');
+      var pimg = document.createElement('img');
+      pimg.src = myPhoto;
+      pimg.alt = '';
+      av.appendChild(pimg);
+    } else {
+      av.textContent = mine ? 'ي' : (name || '؟').trim().charAt(0);
+    }
     ring.appendChild(av);
     btn.appendChild(ring);
 
@@ -1069,6 +1102,7 @@
 
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape' && !viewer.hidden) closeViewer();
+    if (e.key === 'Escape' && !lightbox.hidden) closeLightbox();
   });
 
   /* ================= login ================= */
@@ -1293,6 +1327,8 @@
     groupSelected = {};
     groupExtra = [];
     groupAddName.value = '';
+    draftGroupPhoto = null;
+    paintGroupAvatar();
     paintGroupMembers();
   }
 
@@ -1314,6 +1350,7 @@
       id: uid(),
       name: name,
       isGroup: true,
+      photo: draftGroupPhoto || null,
       members: members,
       messages: [],
       unread: 0,
@@ -1339,7 +1376,9 @@
     var members = conv.members || [];
     body.innerHTML =
       '<div class="group-head">' +
-        '<span class="avatar avatar-lg avatar-group">' + GROUP_SVG + '</span>' +
+        (conv.photo
+          ? '<span class="avatar avatar-lg avatar-photo"><img src="' + conv.photo + '" alt=""></span>'
+          : '<span class="avatar avatar-lg avatar-group">' + GROUP_SVG + '</span>') +
         '<div class="group-head-name">' + esc(conv.name) + '</div>' +
         '<div class="group-head-sub">جروب · ' + members.length + ' أعضاء</div>' +
       '</div>' +
@@ -1363,6 +1402,163 @@
   document.querySelector('#view-thread .thread-id').addEventListener('click', function () {
     var conv = find(currentId);
     if (conv && conv.isGroup) window.location.hash = '#/group/' + conv.id;
+  });
+
+  /* ================= pictures ================= */
+
+  var fileProfile = document.getElementById('file-profile');
+  var fileGroup = document.getElementById('file-group');
+  var filePhoto = document.getElementById('file-photo');
+  var lightbox = document.getElementById('lightbox');
+  var lightboxImg = document.getElementById('lightbox-img');
+  var groupAvatarBtn = document.getElementById('group-avatar');
+  var draftGroupPhoto = null;
+
+  function readImageFile(file, max, cb) {
+    var reader = new FileReader();
+    reader.onload = function () {
+      var img = new Image();
+      img.onload = function () {
+        var scale = Math.min(1, max / Math.max(img.width, img.height));
+        var w = Math.round(img.width * scale);
+        var h = Math.round(img.height * scale);
+        var canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+        var url;
+        try { url = canvas.toDataURL('image/jpeg', 0.72); } catch (err) { url = reader.result; }
+        cb(url, w, h);
+      };
+      img.onerror = function () { cb(null); };
+      img.src = reader.result;
+    };
+    reader.onerror = function () { cb(null); };
+    reader.readAsDataURL(file);
+  }
+
+  function readAvatarFile(file, cb) {
+    var reader = new FileReader();
+    reader.onload = function () {
+      var img = new Image();
+      img.onload = function () {
+        var side = Math.min(img.width, img.height);
+        var size = 320;
+        var canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        canvas.getContext('2d').drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, size, size);
+        var url;
+        try { url = canvas.toDataURL('image/jpeg', 0.8); } catch (err) { url = reader.result; }
+        cb(url);
+      };
+      img.onerror = function () { cb(null); };
+      img.src = reader.result;
+    };
+    reader.onerror = function () { cb(null); };
+    reader.readAsDataURL(file);
+  }
+
+  function renderProfileAvatar() {
+    var el = document.getElementById('profile-avatar');
+    if (!el) return;
+    var photo = state.profile && state.profile.photo;
+    el.innerHTML = '';
+    el.classList.toggle('avatar-photo', !!photo);
+    if (photo) {
+      var img = document.createElement('img');
+      img.src = photo;
+      img.alt = '';
+      el.appendChild(img);
+    } else {
+      el.textContent = 'ي';
+    }
+  }
+
+  function paintGroupAvatar() {
+    if (!groupAvatarBtn) return;
+    groupAvatarBtn.innerHTML = '';
+    groupAvatarBtn.classList.toggle('avatar-photo', !!draftGroupPhoto);
+    if (draftGroupPhoto) {
+      var img = document.createElement('img');
+      img.src = draftGroupPhoto;
+      img.alt = '';
+      groupAvatarBtn.appendChild(img);
+    } else {
+      groupAvatarBtn.innerHTML = GROUP_SVG;
+    }
+  }
+
+  function openLightbox(src) {
+    lightboxImg.src = src;
+    lightbox.hidden = false;
+  }
+
+  function closeLightbox() {
+    lightbox.hidden = true;
+    lightboxImg.src = '';
+  }
+
+  function sendImage(file) {
+    var conv = find(currentId);
+    if (!conv) return;
+    readImageFile(file, 900, function (url) {
+      if (!url) { toast('الصورة مش اتقريت'); return; }
+      conv.messages.push({ id: uid(), text: '', dir: 'out', ts: Date.now(), image: url });
+      conv.updatedAt = Date.now();
+      conv.unread = 0;
+      if (!save()) {
+        conv.messages.pop();
+        return;
+      }
+      renderThread(conv);
+      scrollThread();
+      renderList();
+    });
+  }
+
+  document.getElementById('profile-photo-btn').addEventListener('click', function () { fileProfile.click(); });
+  document.getElementById('profile-avatar').addEventListener('click', function () { fileProfile.click(); });
+  fileProfile.addEventListener('change', function () {
+    var file = fileProfile.files && fileProfile.files[0];
+    fileProfile.value = '';
+    if (!file) return;
+    readAvatarFile(file, function (url) {
+      if (!url) { toast('الصورة مش اتقريت'); return; }
+      state.profile = state.profile || { photo: null };
+      var previous = state.profile.photo;
+      state.profile.photo = url;
+      if (!save()) { state.profile.photo = previous; return; }
+      renderProfileAvatar();
+      renderStatus();
+      renderList();
+      toast('صورة الحساب اتغيرت');
+    });
+  });
+
+  groupAvatarBtn.addEventListener('click', function () { fileGroup.click(); });
+  fileGroup.addEventListener('change', function () {
+    var file = fileGroup.files && fileGroup.files[0];
+    fileGroup.value = '';
+    if (!file) return;
+    readAvatarFile(file, function (url) {
+      if (!url) { toast('الصورة مش اتقريت'); return; }
+      draftGroupPhoto = url;
+      paintGroupAvatar();
+    });
+  });
+
+  document.getElementById('pick-photo').addEventListener('click', function () { filePhoto.click(); });
+  filePhoto.addEventListener('change', function () {
+    var file = filePhoto.files && filePhoto.files[0];
+    filePhoto.value = '';
+    if (file) sendImage(file);
+  });
+
+  lightbox.addEventListener('click', closeLightbox);
+  document.getElementById('lightbox-close').addEventListener('click', function (e) {
+    e.stopPropagation();
+    closeLightbox();
   });
 
   /* public hook for a future backend: YoviaChat.receive({name, text}) */

@@ -94,7 +94,7 @@
       <div class="thread" id="thread"></div>
 
       <form class="composer" id="composer" autocomplete="off">
-        <button class="icon-btn" type="button" aria-label="إرفاق ملف" data-toast="إرسال الملفات لسه مش متوصل">
+        <button class="icon-btn" type="button" aria-label="ابعت صورة" id="pick-photo">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11.5 12.3 19.2a4.6 4.6 0 0 1-6.5-6.5l8-8a3.1 3.1 0 0 1 4.4 4.4l-8 8a1.6 1.6 0 0 1-2.2-2.2l7.3-7.3"/></svg>
         </button>
         <input class="composer-input" id="composer-input" type="text" placeholder="اكتب رسالة" aria-label="اكتب رسالة">
@@ -173,10 +173,10 @@
       <div class="account-scroll">
         <div class="profile">
           <div class="profile-avatar">
-            <span class="avatar">ي</span>
-            <span class="cam-badge" data-toast="تغيير الصورة هيتضاف قريب">
+            <span class="avatar" id="profile-avatar">ي</span>
+            <button class="cam-badge" type="button" id="profile-photo-btn" aria-label="غيّر صورة الحساب">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8.5h3l1.4-2h7.2l1.4 2h3v10H4z"/><circle cx="12" cy="13" r="3"/></svg>
-            </span>
+            </button>
           </div>
           <div class="profile-name">يوسف شنوده</div>
           <div class="profile-phone" id="profile-phone">+20 122 901 0082</div>
@@ -273,9 +273,9 @@
       <div class="account-scroll">
         <div class="list-section">
           <div class="group-name">
-            <span class="avatar avatar-md avatar-group" aria-hidden="true">
+            <button class="avatar avatar-md avatar-group" type="button" id="group-avatar" aria-label="صورة الجروب">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><circle cx="9" cy="9" r="3.2"/><path d="M3.5 19c.6-3 2.8-4.6 5.5-4.6s4.9 1.6 5.5 4.6"/><path d="M16 7.2a3 3 0 0 1 0 5.6M17.5 14.7c1.7.6 2.8 2 3.2 4.3"/></svg>
-            </span>
+            </button>
             <input id="group-name" type="text" maxlength="40" placeholder="اسم الجروب" aria-label="اسم الجروب">
           </div>
         </div>
@@ -480,6 +480,17 @@
           <button class="link link-center" type="button" id="auth-back">رجوع</button>
         </div>
       </div>
+    </div>
+
+    <input type="file" id="file-profile" accept="image/*" hidden>
+    <input type="file" id="file-group" accept="image/*" hidden>
+    <input type="file" id="file-photo" accept="image/*" hidden>
+
+    <div class="lightbox" id="lightbox" hidden>
+      <img id="lightbox-img" alt="">
+      <button class="lightbox-close" type="button" id="lightbox-close" aria-label="إغلاق">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
     </div>
 
     <div class="toast" id="toast" hidden></div>
