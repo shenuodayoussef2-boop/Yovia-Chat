@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/yovia.css?v=28">
+<link rel="stylesheet" href="assets/css/yovia.css?v=29">
 </head>
 <body>
 
@@ -112,23 +112,16 @@
       </div>
 
       <form class="composer" id="composer" autocomplete="off">
-        <button class="icon-btn emoji-btn" type="button" aria-label="إيموجي" id="emoji-btn" aria-expanded="false">
+        <button class="icon-btn emoji-btn" type="button" aria-label="لوحة الإيموجي والـ GIF والاستيكرات" id="panel-btn" aria-expanded="false">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="8.6"/><path d="M8.6 14.2a4.3 4.3 0 0 0 6.8 0"/><circle cx="9.2" cy="9.9" r="1" fill="currentColor" stroke="none"/><circle cx="14.8" cy="9.9" r="1" fill="currentColor" stroke="none"/></svg>
         </button>
         <button class="icon-btn" type="button" aria-label="ابعت صورة" id="pick-photo">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11.5 12.3 19.2a4.6 4.6 0 0 1-6.5-6.5l8-8a3.1 3.1 0 0 1 4.4 4.4l-8 8a1.6 1.6 0 0 1-2.2-2.2l7.3-7.3"/></svg>
         </button>
-        <button class="icon-btn gif-btn" type="button" aria-label="GIF" id="gif-btn">
-          <span class="gif-badge">GIF</span>
-        </button>
         <input class="composer-input" id="composer-input" type="text" placeholder="اكتب رسالة" aria-label="اكتب رسالة">
-        <button class="icon-btn" type="button" aria-label="استيكرات" id="sticker-btn">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.4a8.6 8.6 0 1 0 0 17.2c.7 0 1.3-.6 1.3-1.3v-1.2c0-.9.7-1.6 1.6-1.6h1.9c1.6 0 2.8-1.3 2.8-2.8A10.2 10.2 0 0 0 12 3.4Z"/><circle cx="8.6" cy="10.2" r="1.05" fill="currentColor" stroke="none"/><circle cx="12" cy="8.2" r="1.05" fill="currentColor" stroke="none"/><circle cx="15.4" cy="10.2" r="1.05" fill="currentColor" stroke="none"/></svg>
-        </button>
         <button class="send-btn" type="submit" aria-label="إرسال">
           <svg viewBox="0 0 24 24" fill="currentColor"><path d="M3.4 20.4 21 12 3.4 3.6 3.4 10l12 2-12 2z"/></svg>
         </button>
-        <div class="emoji-panel" id="emoji-panel" role="dialog" aria-label="إيموجي" hidden></div>
       </form>
     </section>
 
@@ -548,46 +541,40 @@
       </div>
     </div>
 
-    <!-- ================= stickers ================= -->
-    <div class="sheet" id="sticker-sheet" hidden>
-      <div class="sheet-card" role="dialog" aria-label="الاستيكرات">
+    <!-- ================= composer panel: emoji, gif, stickers ================= -->
+    <div class="sheet" id="panel-sheet" hidden>
+      <div class="sheet-card" role="dialog" aria-label="لوحة الإرفاق">
         <div class="sheet-grab"></div>
         <div class="sheet-head">
-          <button class="icon-btn" type="button" id="sticker-close" aria-label="إغلاق">
+          <button class="icon-btn" type="button" id="panel-close" aria-label="إغلاق">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
           </button>
-          <span class="sheet-title">الاستيكرات</span>
           <span class="sheet-spacer"></span>
         </div>
+        <div class="panel-tabs" role="tablist" aria-label="لوحة الإرفاق">
+          <button class="panel-tab is-active" type="button" role="tab" data-tab="emoji" aria-selected="true">إيموجي</button>
+          <button class="panel-tab" type="button" role="tab" data-tab="gif" aria-selected="false">GIF</button>
+          <button class="panel-tab" type="button" role="tab" data-tab="sticker" aria-selected="false">استيكرات</button>
+        </div>
         <div class="sheet-body">
-          <div id="sticker-packs"></div>
-          <div class="sheet-note" id="sticker-note" hidden></div>
-          <div class="sticker-actions">
-            <button type="button" class="sticker-add" id="sticker-add-file">أضف استيكر من جهازك</button>
-            <button type="button" class="sticker-add" id="sticker-new-pack">باك جديد</button>
+          <div class="panel-pane" id="pane-emoji">
+            <div class="emoji-panel" id="emoji-panel" aria-label="إيموجي"></div>
           </div>
-          <input type="file" id="sticker-file" accept="image/webp,image/png,image/apng,image/gif" hidden>
-        </div>
-      </div>
-    </div>
-
-
-    <!-- ================= gifs ================= -->
-    <div class="sheet" id="gif-sheet" hidden>
-      <div class="sheet-card" role="dialog" aria-label="GIF">
-        <div class="sheet-grab"></div>
-        <div class="sheet-head">
-          <button class="icon-btn" type="button" id="gif-close" aria-label="إغلاق">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
-          </button>
-          <span class="sheet-title">GIF</span>
-          <span class="sheet-spacer"></span>
-        </div>
-        <div class="sheet-body">
-          <input class="gif-search" id="gif-search" type="search" placeholder="دوّر على GIF" aria-label="دوّر على GIF" autocomplete="off">
-          <div class="gif-grid" id="gif-grid"></div>
-          <div class="sheet-note" id="gif-note" hidden></div>
-          <div class="gif-attr"><img src="assets/img/powered-by-giphy.png" alt="Powered by GIPHY" height="20"></div>
+          <div class="panel-pane" id="pane-gif" hidden>
+            <input class="gif-search" id="gif-search" type="search" placeholder="دوّر على GIF" aria-label="دوّر على GIF" autocomplete="off">
+            <div class="gif-grid" id="gif-grid"></div>
+            <div class="sheet-note" id="gif-note" hidden></div>
+            <div class="gif-attr"><img src="assets/img/powered-by-giphy.png" alt="Powered by GIPHY" height="20"></div>
+          </div>
+          <div class="panel-pane" id="pane-sticker" hidden>
+            <div id="sticker-packs"></div>
+            <div class="sheet-note" id="sticker-note" hidden></div>
+            <div class="sticker-actions">
+              <button type="button" class="sticker-add" id="sticker-add-file">أضف استيكر من جهازك</button>
+              <button type="button" class="sticker-add" id="sticker-new-pack">باك جديد</button>
+            </div>
+            <input type="file" id="sticker-file" accept="image/webp,image/png,image/apng,image/gif" hidden>
+          </div>
         </div>
       </div>
     </div>
@@ -724,9 +711,9 @@
 </div>
 
 <script>window.YOVIA_API_URL = window.location.origin;</script>
-<script src="assets/js/push.js?v=28"></script>
-<script src="assets/js/qrcode.js?v=28"></script>
-    <script src="assets/js/api.js?v=28"></script>
-<script src="assets/js/app.js?v=28"></script>
+<script src="assets/js/push.js?v=29"></script>
+<script src="assets/js/qrcode.js?v=29"></script>
+    <script src="assets/js/api.js?v=29"></script>
+<script src="assets/js/app.js?v=29"></script>
 </body>
 </html>

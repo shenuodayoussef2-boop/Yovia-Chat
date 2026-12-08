@@ -1498,7 +1498,7 @@
   var stickerBtn = document.getElementById('sticker-btn');
   var stickerPacks = [];
 
-  function closeStickerSheet() { if (stickerSheet) stickerSheet.hidden = true; }
+  function closeStickerSheet() { closePanel(); }
 
   function renderStickerPacks() {
     if (!stickerPacksEl) return;
@@ -1581,21 +1581,6 @@
     });
   }
 
-  if (stickerBtn) {
-    stickerBtn.addEventListener('click', function (event) {
-      event.preventDefault();
-      event.stopPropagation();
-      if (!stickerSheet) return;
-      stickerSheet.hidden = false;
-      loadStickers();
-    });
-  }
-  if (stickerSheet) {
-    document.getElementById('sticker-close').addEventListener('click', closeStickerSheet);
-    stickerSheet.addEventListener('click', function (event) {
-      if (event.target === stickerSheet) closeStickerSheet();
-    });
-  }
   if (stickerFile) {
     document.getElementById('sticker-add-file').addEventListener('click', function () { stickerFile.click(); });
     document.getElementById('sticker-new-pack').addEventListener('click', function () {
@@ -1637,7 +1622,7 @@
     return !!(server.on && window.YoviaApi && YoviaApi.token());
   }
 
-  function closeGifSheet() { if (gifSheet) gifSheet.hidden = true; }
+  function closeGifSheet() { closePanel(); }
 
   function renderGifs(items) {
     if (!gifGrid) return;
@@ -1696,22 +1681,6 @@
     });
   }
 
-  if (gifBtn) {
-    gifBtn.addEventListener('click', function (event) {
-      event.preventDefault();
-      event.stopPropagation();
-      if (!gifSheet) return;
-      gifSheet.hidden = false;
-      if (gifSearch) { gifSearch.value = ''; }
-      loadGifs('');
-    });
-  }
-  if (gifSheet) {
-    document.getElementById('gif-close').addEventListener('click', closeGifSheet);
-    gifSheet.addEventListener('click', function (event) {
-      if (event.target === gifSheet) closeGifSheet();
-    });
-  }
   if (gifSearch) {
     gifSearch.addEventListener('input', function () {
       if (gifTimer) clearTimeout(gifTimer);
@@ -1724,8 +1693,18 @@
 
   var EMOJI_SET = ['😀','😃','😄','😁','😆','😅','😂','🤣','😊','😇','🙂','😉','😍','🥰','😘','😗','😋','😛','😜','🤪','😝','🤗','🤔','🤨','😐','😑','😶','😏','😒','🙄','😬','😌','😔','😪','😴','🥳','🥺','😢','😭','😤','😠','😡','👍','👎','👏','🙏','❤️','🔥','💯','🎉','🌹','☕','🎶','💪','👌','🤝','🙌','✨'];
 
-  var emojiBtn = document.getElementById('emoji-btn');
   var emojiPanel = document.getElementById('emoji-panel');
+
+  if (emojiPanel && !emojiPanel.childElementCount) {
+    EMOJI_SET.forEach(function (emoji) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.setAttribute('data-emoji', emoji);
+      b.setAttribute('aria-label', emoji);
+      b.textContent = emoji;
+      emojiPanel.appendChild(b);
+    });
+  }
 
   function insertEmoji(emoji) {
     if (!composerInput) return;
@@ -1739,32 +1718,7 @@
     composerInput.focus();
   }
 
-  function closeEmojiPanel() {
-    if (!emojiPanel || emojiPanel.hidden) return;
-    emojiPanel.hidden = true;
-    if (emojiBtn) emojiBtn.setAttribute('aria-expanded', 'false');
-  }
-
-  if (emojiBtn && emojiPanel) {
-    if (!emojiPanel.childElementCount) {
-      EMOJI_SET.forEach(function (emoji) {
-        var b = document.createElement('button');
-        b.type = 'button';
-        b.setAttribute('data-emoji', emoji);
-        b.setAttribute('aria-label', emoji);
-        b.textContent = emoji;
-        emojiPanel.appendChild(b);
-      });
-    }
-
-    emojiBtn.addEventListener('click', function (event) {
-      event.preventDefault();
-      event.stopPropagation();
-      emojiPanel.hidden = !emojiPanel.hidden;
-      emojiBtn.setAttribute('aria-expanded', emojiPanel.hidden ? 'false' : 'true');
-      if (!emojiPanel.hidden) composerInput.focus();
-    });
-
+  if (emojiPanel) {
     emojiPanel.addEventListener('click', function (event) {
       var b = event.target.closest('[data-emoji]');
       if (!b) return;
@@ -1772,15 +1726,69 @@
       event.stopPropagation();
       insertEmoji(b.getAttribute('data-emoji'));
     });
+  }
 
-    document.addEventListener('click', function (event) {
-      if (emojiPanel.hidden) return;
-      if (emojiPanel.contains(event.target) || emojiBtn.contains(event.target)) return;
-      closeEmojiPanel();
+  /* ---------------- one panel for emoji, gifs and stickers ---------------- */
+
+  var panelSheet = document.getElementById('panel-sheet');
+  var panelBtn = document.getElementById('panel-btn');
+  var panelTabs = Array.prototype.slice.call(document.querySelectorAll('.panel-tab'));
+  var panelPanes = {
+    emoji: document.getElementById('pane-emoji'),
+    gif: document.getElementById('pane-gif'),
+    sticker: document.getElementById('pane-sticker')
+  };
+  var activePanelTab = 'emoji';
+
+  function closePanel() {
+    if (!panelSheet || panelSheet.hidden) return;
+    panelSheet.hidden = true;
+    if (panelBtn) { panelBtn.setAttribute('aria-expanded', 'false'); }
+  }
+
+  function selectPanelTab(name) {
+    if (!panelPanes[name]) { name = 'emoji'; }
+    activePanelTab = name;
+    Object.keys(panelPanes).forEach(function (key) {
+      if (panelPanes[key]) { panelPanes[key].hidden = key !== name; }
     });
+    panelTabs.forEach(function (tab) {
+      var on = tab.getAttribute('data-tab') === name;
+      tab.classList.toggle('is-active', on);
+      tab.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    if (name === 'gif') {
+      loadGifs(gifSearch && gifSearch.value.trim() ? gifSearch.value.trim() : '');
+    } else if (name === 'sticker') {
+      loadStickers();
+    }
+  }
 
-    document.addEventListener('keydown', function (event) {
-      if (event.key === 'Escape') closeEmojiPanel();
+  function openPanel(name) {
+    if (!panelSheet) return;
+    panelSheet.hidden = false;
+    if (panelBtn) { panelBtn.setAttribute('aria-expanded', 'true'); }
+    selectPanelTab(name || activePanelTab || 'emoji');
+  }
+
+  if (panelBtn) {
+    panelBtn.addEventListener('click', function (event) {
+      event.preventDefault();
+      event.stopPropagation();
+      if (!panelSheet) return;
+      if (panelSheet.hidden) { openPanel('emoji'); } else { closePanel(); }
+    });
+  }
+  if (panelSheet) {
+    document.getElementById('panel-close').addEventListener('click', closePanel);
+    panelSheet.addEventListener('click', function (event) {
+      if (event.target === panelSheet) { closePanel(); }
+    });
+    panelTabs.forEach(function (tab) {
+      tab.addEventListener('click', function (event) {
+        event.preventDefault();
+        selectPanelTab(tab.getAttribute('data-tab'));
+      });
     });
   }
 
