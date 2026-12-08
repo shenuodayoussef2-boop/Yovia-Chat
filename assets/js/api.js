@@ -118,6 +118,8 @@
     statuses: function () { return request('GET', '/api/statuses'); },
     postStatus: function (body) { return request('POST', '/api/statuses', body); },
     deleteStatus: function (id) { return request('DELETE', '/api/statuses/' + id); },
+    statusView: function (id) { return request('POST', '/api/statuses/' + id + '/view'); },
+    statusViewers: function (id) { return request('GET', '/api/statuses/' + id + '/views'); },
 
     calls: function () { return request('GET', '/api/calls'); },
     logCall: function (body) { return request('POST', '/api/calls', body); },

@@ -1154,7 +1154,8 @@
           text: row.body || '',
           bg: row.bg || 'gold',
           ts: Date.parse(row.created_at) || Date.now(),
-          mine: row.user_id === myId
+          mine: row.user_id === myId,
+          viewCount: row.view_count === null || row.view_count === undefined ? 0 : Number(row.view_count)
         };
       });
       save();
@@ -1464,6 +1465,78 @@
   var viewerTime = document.getElementById('viewer-time');
   var viewerAvatar = document.getElementById('viewer-avatar');
   var viewerDel = document.getElementById('viewer-del');
+  var viewerViewsBtn = document.getElementById('viewer-views');
+  var statusViewsSheet = document.getElementById('status-views-sheet');
+  var viewedIds = {};
+
+  function viewsLabel(n) {
+    if (!n) return 'مفيش مشاهدات';
+    if (n === 1) return 'مشاهدة واحدة';
+    if (n === 2) return 'مشاهدتين';
+    return n + ' مشاهدات';
+  }
+
+  /** Records one view per status per session, and only for other people's. */
+  function recordStatusView(st) {
+    if (!st || st.mine || !st.id || viewedIds[st.id]) return;
+    if (!(server.on && window.YoviaApi && YoviaApi.token())) return;
+    viewedIds[st.id] = true;
+    YoviaApi.statusView(st.id).catch(function () { delete viewedIds[st.id]; });
+  }
+
+  function openStatusViewers(st) {
+    if (!st || !st.id || !statusViewsSheet) return;
+    var listEl = document.getElementById('status-views-list');
+    var titleEl = document.getElementById('status-views-title');
+    var noteEl = document.getElementById('status-views-note');
+    statusViewsSheet.hidden = false;
+    listEl.innerHTML = '';
+    noteEl.hidden = true;
+
+    if (!(server.on && window.YoviaApi && YoviaApi.token())) {
+      noteEl.textContent = 'المشاهدين بيتسجلوا على السيرفر، سجل دخول عشان تشوفهم.';
+      noteEl.hidden = false;
+      return;
+    }
+
+    var loading = document.createElement('div');
+    loading.className = 'detail-note';
+    loading.textContent = 'بنجيب المشاهدين…';
+    listEl.appendChild(loading);
+
+    YoviaApi.statusViewers(st.id).then(function (res) {
+      var views = (res && res.views) || [];
+      titleEl.textContent = views.length ? 'المشاهدين (' + views.length + ')' : 'المشاهدين';
+      listEl.innerHTML = '';
+      if (!views.length) {
+        var empty = document.createElement('div');
+        empty.className = 'detail-note';
+        empty.textContent = 'مفيش حد شاف الحالة دي لسه.';
+        listEl.appendChild(empty);
+        return;
+      }
+      views.forEach(function (v) {
+        var row = document.createElement('div');
+        row.className = 'row';
+        var txt = document.createElement('span');
+        txt.className = 'row-txt';
+        var name = document.createElement('span');
+        name.className = 'row-title';
+        name.textContent = v.display_name || 'حد';
+        var when = document.createElement('span');
+        when.className = 'row-sub';
+        when.textContent = whenLabel(v.viewed_at);
+        txt.appendChild(name);
+        txt.appendChild(when);
+        row.appendChild(txt);
+        listEl.appendChild(row);
+      });
+    }).catch(function (err) {
+      listEl.innerHTML = '';
+      noteEl.textContent = (err && err.message) || 'مش قادر أجيب المشاهدين دلوقتي';
+      noteEl.hidden = false;
+    });
+  }
 
   function ago(ts) {
     var mins = Math.round((Date.now() - ts) / 60000);
@@ -1511,8 +1584,9 @@
     title.textContent = mine ? 'حالتي' : name;
     var sub = document.createElement('span');
     sub.className = 'row-sub';
+    var views = list.reduce(function (sum, st) { return sum + (st.viewCount || 0); }, 0);
     sub.textContent = mine
-      ? (list.length ? list.length + ' حالة · ' + ago(list[list.length - 1].ts) : 'أضف حالة')
+      ? (list.length ? list.length + ' حالة · ' + viewsLabel(views) + ' · ' + ago(list[list.length - 1].ts) : 'أضف حالة')
       : list.length + ' حالة · ' + ago(list[list.length - 1].ts);
     txt.appendChild(title);
     txt.appendChild(sub);
@@ -1630,9 +1704,29 @@
     viewerAvatar.textContent = viewerIsMine ? 'ي' : (st.name || '؟').trim().charAt(0);
     viewerAvatar.classList.toggle('avatar-gold', viewerIsMine);
     viewerDel.hidden = !viewerIsMine;
+    if (viewerViewsBtn) {
+      viewerViewsBtn.hidden = !viewerIsMine;
+      if (viewerIsMine) viewerViewsBtn.textContent = 'المشاهدين (' + (st.viewCount || 0) + ')';
+      else recordStatusView(st);
+    }
 
     clearTimeout(viewerTimer);
     viewerTimer = setTimeout(nextStatus, 6000);
+  }
+
+  if (viewerViewsBtn) {
+    viewerViewsBtn.addEventListener('click', function (event) {
+      event.stopPropagation();
+      openStatusViewers(viewerList[viewerIndex]);
+    });
+  }
+  if (statusViewsSheet) {
+    document.getElementById('status-views-close').addEventListener('click', function () {
+      statusViewsSheet.hidden = true;
+    });
+    statusViewsSheet.addEventListener('click', function (event) {
+      if (event.target === statusViewsSheet) statusViewsSheet.hidden = true;
+    });
   }
 
   function nextStatus() {
@@ -2659,6 +2753,7 @@
       var conv = currentId ? find(currentId) : null;
       if (conv && conv.server) loadMessages(conv, true).catch(function () {});
       if (tick % 2 === 0) pollChats();
+      if (tick % 10 === 0) loadStatuses();
     }, 3000);
   }
 
@@ -3008,7 +3103,7 @@
 
   /* The service worker caches the shell, so a plain reload can run an old build.
      Compare this build with the one the server ships and take the new one at once. */
-  var BUILD = 'v20';
+  var BUILD = 'v21';
 
   function checkBuild() {
     if (!window.fetch) return;

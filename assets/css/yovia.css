@@ -1055,3 +1055,16 @@ button.cam-badge:hover { background: var(--slate-2); }
 .bubble .tick { display: inline-flex; align-items: center; margin-inline-start: 4px; vertical-align: middle; }
 .bubble .tick.is-delivered svg { color: rgba(255, 255, 255, .8); }
 .bubble .tick.is-read svg { color: var(--gold, #c9a14a); }
+
+/* ---- status viewers ---- */
+.viewer-views {
+  border: 0;
+  background: rgba(255, 255, 255, .12);
+  color: #fff;
+  font: inherit;
+  font-size: 13px;
+  padding: 9px 16px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+.viewer-foot { display: flex; align-items: center; justify-content: center; gap: 10px; }

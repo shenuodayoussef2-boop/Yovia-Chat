@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/yovia.css?v=20">
+<link rel="stylesheet" href="assets/css/yovia.css?v=21">
 </head>
 <body>
 
@@ -510,7 +510,26 @@
         <div class="viewer-text" id="viewer-text"></div>
       </div>
       <div class="viewer-foot">
+        <button class="viewer-views" type="button" id="viewer-views" hidden>المشاهدين</button>
         <button class="viewer-del" type="button" id="viewer-del" hidden>حذف الحالة</button>
+      </div>
+    </div>
+
+    <!-- ================= status viewers ================= -->
+    <div class="sheet" id="status-views-sheet" hidden>
+      <div class="sheet-card" role="dialog" aria-label="المشاهدين">
+        <div class="sheet-grab"></div>
+        <div class="sheet-head">
+          <button class="icon-btn" type="button" id="status-views-close" aria-label="إغلاق">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+          </button>
+          <span class="sheet-title" id="status-views-title">المشاهدين</span>
+          <span class="sheet-spacer"></span>
+        </div>
+        <div class="sheet-body">
+          <div class="rows" id="status-views-list"></div>
+          <div class="sheet-note" id="status-views-note" hidden></div>
+        </div>
       </div>
     </div>
 
@@ -646,9 +665,9 @@
 </div>
 
 <script>window.YOVIA_API_URL = window.location.origin;</script>
-<script src="assets/js/push.js?v=20"></script>
-<script src="assets/js/qrcode.js?v=20"></script>
-    <script src="assets/js/api.js?v=20"></script>
-<script src="assets/js/app.js?v=20"></script>
+<script src="assets/js/push.js?v=21"></script>
+<script src="assets/js/qrcode.js?v=21"></script>
+    <script src="assets/js/api.js?v=21"></script>
+<script src="assets/js/app.js?v=21"></script>
 </body>
 </html>

@@ -96,19 +96,24 @@ final class MiscController
         $rows = Db::asUser($me['id'], function (PDO $pdo) use ($me): array {
             $st = $pdo->prepare(
                 'select s.id, s.user_id, s.body, s.bg, s.created_at, s.expires_at,
-                        p.display_name, p.avatar_path
+                        p.display_name, p.avatar_path,
+                        case when s.user_id = :me_views then
+                          (select count(*) from status_views v where v.status_id = s.id)
+                        end as view_count
                  from statuses s join profiles p on p.id = s.user_id
                  where s.expires_at > now()
                    and (s.user_id = :me or public.shares_conversation(s.user_id))
                  order by s.created_at desc
                  limit 100'
             );
-            $st->execute([':me' => $me['id']]);
+            $st->execute([':me' => $me['id'], ':me_views' => $me['id']]);
             return $st->fetchAll();
         });
 
         foreach ($rows as &$row) {
             $row['avatar_url'] = Storage::signedUrl($row['avatar_path']);
+            // Only the owner ever gets a count, and only their own statuses carry one.
+            $row['view_count'] = $row['view_count'] === null ? null : (int) $row['view_count'];
         }
         unset($row);
 
@@ -148,6 +153,72 @@ final class MiscController
             }
         });
         Http::json(['ok' => true]);
+    }
+
+    /** Records that the signed-in person saw this status. Once per viewer. */
+    public static function markViewed(string $statusId): never
+    {
+        $me = Auth::user();
+        $ownerId = Db::asUser($me['id'], function (PDO $pdo) use ($statusId): ?string {
+            // Row level security decides whether this person may see the status at all.
+            $st = $pdo->prepare('select user_id from statuses where id = :id and expires_at > now()');
+            $st->execute([':id' => $statusId]);
+            $owner = $st->fetchColumn();
+            return $owner === false ? null : (string) $owner;
+        });
+
+        if ($ownerId === null) {
+            Http::error(404, 'not_found', 'الحالة دي مش موجودة أو انتهت');
+        }
+        if ($ownerId === $me['id']) {
+            Http::json(['ok' => true, 'own' => true]);
+        }
+
+        Db::asOwner(function (PDO $pdo) use ($statusId, $me): void {
+            $st = $pdo->prepare('insert into status_views (status_id, viewer_id) values (:status, :viewer)
+                                 on conflict (status_id, viewer_id) do nothing');
+            $st->execute([':status' => $statusId, ':viewer' => $me['id']]);
+        });
+
+        Http::json(['ok' => true]);
+    }
+
+    /** Who saw a status. The owner only: anybody else gets a 403. */
+    public static function viewers(string $statusId): never
+    {
+        $me = Auth::user();
+        $ownerId = Db::asUser($me['id'], function (PDO $pdo) use ($statusId): ?string {
+            $st = $pdo->prepare('select user_id from statuses where id = :id');
+            $st->execute([':id' => $statusId]);
+            $owner = $st->fetchColumn();
+            return $owner === false ? null : (string) $owner;
+        });
+
+        if ($ownerId === null) {
+            Http::error(404, 'not_found', 'الحالة دي مش موجودة');
+        }
+        if ($ownerId !== $me['id']) {
+            Http::error(403, 'not_owner', 'المشاهدين بيشوفهم صاحب الحالة بس');
+        }
+
+        $rows = Db::asOwner(function (PDO $pdo) use ($statusId): array {
+            $st = $pdo->prepare(
+                'select v.viewer_id, v.viewed_at, p.display_name, p.avatar_path
+                 from status_views v join profiles p on p.id = v.viewer_id
+                 where v.status_id = :status
+                 order by v.viewed_at desc
+                 limit 200'
+            );
+            $st->execute([':status' => $statusId]);
+            return $st->fetchAll();
+        });
+
+        foreach ($rows as &$row) {
+            $row['avatar_url'] = Storage::signedUrl($row['avatar_path']);
+        }
+        unset($row);
+
+        Http::json(['views' => $rows, 'count' => count($rows)]);
     }
 
     public static function calls(): never
