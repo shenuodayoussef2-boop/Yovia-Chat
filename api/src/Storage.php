@@ -34,6 +34,25 @@ final class Storage
         }
     }
 
+    /** Best-effort delete of a stored image. A missing object is not an error. */
+    public static function remove(string $path): void
+    {
+        $key = Config::get('SUPABASE_SERVICE_ROLE_KEY');
+        $base = rtrim((string) Config::get('SUPABASE_URL', ''), '/');
+        if ($key === null || $base === '' || $path === '') {
+            return;
+        }
+        $ch = curl_init($base . '/storage/v1/object/' . self::BUCKET . '/' . ltrim($path, '/'));
+        curl_setopt_array($ch, [
+            CURLOPT_CUSTOMREQUEST => 'DELETE',
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_TIMEOUT => 15,
+            CURLOPT_HTTPHEADER => ['Authorization: Bearer ' . $key],
+        ]);
+        curl_exec($ch);
+        curl_close($ch);
+    }
+
     /** A short-lived link the app can show for a private image, or null. */
     public static function signedUrl(?string $path, int $seconds = 3600): ?string
     {

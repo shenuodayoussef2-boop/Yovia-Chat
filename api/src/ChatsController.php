@@ -21,7 +21,8 @@ final class ChatsController
                         (select count(*) from messages m
                           where m.conversation_id = c.id
                             and m.created_at > me.last_read_at
-                            and m.sender_id <> :me_unread) as unread
+                            and m.sender_id <> :me_unread
+                            and (me.cleared_at is null or m.created_at > me.cleared_at)) as unread
                  from conversations c
                  join members me on me.conversation_id = c.id and me.user_id = :me
                  left join lateral (
@@ -33,8 +34,10 @@ final class ChatsController
                  left join lateral (
                    select m.body, m.image_path, m.created_at, m.sender_id
                    from messages m where m.conversation_id = c.id
+                     and (me.cleared_at is null or m.created_at > me.cleared_at)
                    order by m.created_at desc limit 1
                  ) last_msg on true
+                 where (me.cleared_at is null or last_msg.created_at is not null)
                  order by coalesce(last_msg.created_at, c.updated_at) desc
                  limit 100"
             );
@@ -116,14 +119,17 @@ final class ChatsController
             $st->execute([':id' => $conversationId]);
             $conversation = $st->fetch() ?: [];
 
+            // No phone numbers and no other people's read positions in a group:
+            // each member only ever sees their own.
             $st = $pdo->prepare(
-                'select m.user_id, m.role, m.joined_at, m.last_read_at, m.muted,
-                        p.display_name, p.avatar_path, p.phone, p.is_assistant
+                'select m.user_id, m.role, m.joined_at, m.muted,
+                        case when m.user_id = :me then m.last_read_at end as last_read_at,
+                        p.display_name, p.avatar_path, p.is_assistant
                  from members m join profiles p on p.id = m.user_id
                  where m.conversation_id = :id
                  order by m.joined_at'
             );
-            $st->execute([':id' => $conversationId]);
+            $st->execute([':id' => $conversationId, ':me' => $me['id']]);
             $members = $st->fetchAll();
 
             $isAdmin = false;
@@ -144,13 +150,24 @@ final class ChatsController
         Http::json($data);
     }
 
+    /**
+     * The caller opened the thread. last_read_at is always moved so their own
+     * unread badge clears, while read_shared_at only moves when they allow read
+     * receipts, because that is the value the other side sees.
+     */
     public static function read(string $conversationId): never
     {
         $me = Auth::user();
-        Db::asUser($me['id'], function (PDO $pdo) use ($conversationId): void {
+        $share = !empty($me['read_receipts']);
+        Db::asUser($me['id'], function (PDO $pdo) use ($conversationId, $me, $share): void {
             Guard::member($pdo, $conversationId);
-            $st = $pdo->prepare('select public.mark_read(:conv)');
-            $st->execute([':conv' => $conversationId]);
+            $sql = $share
+                ? 'update members set last_read_at = now(), read_shared_at = now()
+                   where conversation_id = :conv and user_id = :me'
+                : 'update members set last_read_at = now()
+                   where conversation_id = :conv and user_id = :me';
+            $st = $pdo->prepare($sql);
+            $st->execute([':conv' => $conversationId, ':me' => $me['id']]);
         });
         Http::json(['ok' => true]);
     }

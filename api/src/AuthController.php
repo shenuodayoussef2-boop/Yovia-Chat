@@ -182,6 +182,8 @@ final class AuthController
         $name = isset($body['display_name']) ? trim((string) $body['display_name']) : null;
         $avatar = array_key_exists('avatar_path', $body) ? (string) $body['avatar_path'] : null;
         $username = array_key_exists('username', $body) ? self::cleanUsername((string) $body['username']) : null;
+        $readReceipts = array_key_exists('read_receipts', $body) ? (bool) $body['read_receipts'] : null;
+        $lastSeenVisible = array_key_exists('last_seen_visible', $body) ? (bool) $body['last_seen_visible'] : null;
         if ($username === '') {
             Http::error(422, 'bad_username', 'اكتب اسم المستخدم');
         }
@@ -193,7 +195,7 @@ final class AuthController
             Http::error(422, 'bad_path', 'مسار الصورة لازم يبدأ بمعرفك');
         }
 
-        $user = Db::asUser($me['id'], function (PDO $pdo) use ($me, $name, $avatar, $username): array {
+        $user = Db::asUser($me['id'], function (PDO $pdo) use ($me, $name, $avatar, $username, $readReceipts, $lastSeenVisible): array {
             if ($username !== null) {
                 self::assertUsernameFree($pdo, $username, (string) $me['id']);
             }
@@ -211,9 +213,18 @@ final class AuthController
                 $sets[] = 'username = :username';
                 $params[':username'] = $username;
             }
+            if ($readReceipts !== null) {
+                $sets[] = 'read_receipts = :read_receipts';
+                $params[':read_receipts'] = $readReceipts;
+            }
+            if ($lastSeenVisible !== null) {
+                $sets[] = 'last_seen_visible = :last_seen_visible';
+                $params[':last_seen_visible'] = $lastSeenVisible;
+            }
             $sql = 'update profiles set ' . implode(', ', $sets) . '
                     where id = :id
-                    returning id, phone, display_name, username, avatar_path, is_assistant, last_seen_at, created_at';
+                    returning id, phone, display_name, username, avatar_path, is_assistant, last_seen_at,
+                              read_receipts, last_seen_visible, created_at';
             $st = $pdo->prepare($sql);
             $st->execute($params);
             return $st->fetch() ?: $me;
@@ -226,7 +237,8 @@ final class AuthController
     {
         return Db::asUser($userId, function (PDO $pdo) use ($userId): array {
             $st = $pdo->prepare(
-                'select id, phone, display_name, username, avatar_path, is_assistant, last_seen_at, created_at
+                'select id, phone, display_name, username, avatar_path, is_assistant, last_seen_at,
+                        read_receipts, last_seen_visible, created_at
                  from profiles where id = :id'
             );
             $st->execute([':id' => $userId]);

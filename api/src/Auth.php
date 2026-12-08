@@ -33,7 +33,8 @@ final class Auth
         }
         $id = (string) $claims['sub'];
         $row = Db::asUser($id, function (PDO $pdo) use ($id): ?array {
-            $st = $pdo->prepare('select id, phone, display_name, username, avatar_path, is_assistant, last_seen_at, created_at
+            $st = $pdo->prepare('select id, phone, display_name, username, avatar_path, is_assistant,
+                                        last_seen_at, read_receipts, last_seen_visible, created_at
                                  from profiles where id = :id');
             $st->execute([':id' => $id]);
             $row = $st->fetch();
@@ -41,6 +42,16 @@ final class Auth
         });
         if ($row === null) {
             Http::error(401, 'unauthorized', 'الحساب مش موجود');
+        }
+        // Last seen is only kept while the person allows it, and at most once a
+        // minute so a busy client does not write on every request.
+        if (!empty($row['last_seen_visible'])) {
+            Db::asUser($id, function (PDO $pdo) use ($id): void {
+                $up = $pdo->prepare("update profiles set last_seen_at = now()
+                                     where id = :id
+                                       and (last_seen_at is null or last_seen_at < now() - interval '1 minute')");
+                $up->execute([':id' => $id]);
+            });
         }
         return self::$user = $row;
     }

@@ -100,13 +100,18 @@
     openDirect: function (userId) { return request('POST', '/api/chats/direct', { user_id: userId }); },
     createGroup: function (body) { return request('POST', '/api/chats/group', body); },
     markRead: function (id) { return request('POST', '/api/chats/' + id + '/read'); },
+    deleteMessage: function (id, messageId, scope) {
+      return request('DELETE', '/api/chats/' + id + '/messages/' + messageId + (scope === 'all' ? '?scope=all' : ''));
+    },
+    clearChat: function (id) { return request('POST', '/api/chats/' + id + '/clear'); },
 
     messages: function (id) { return request('GET', '/api/chats/' + id + '/messages'); },
     send: function (id, body) { return request('POST', '/api/chats/' + id + '/messages', body); },
-    sendImage: function (id, file, text) {
+    sendImage: function (id, file, text, replyTo) {
       var form = new FormData();
       form.append('file', file);
       if (text) form.append('body', text);
+      if (replyTo) form.append('reply_to_id', replyTo);
       return request('POST', '/api/chats/' + id + '/images', form);
     },
 

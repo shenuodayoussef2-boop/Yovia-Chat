@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/yovia.css?v=19">
+<link rel="stylesheet" href="assets/css/yovia.css?v=20">
 </head>
 <body>
 
@@ -100,6 +100,16 @@
       </header>
 
       <div class="thread" id="thread"></div>
+
+      <div class="reply-bar" id="reply-bar" hidden>
+        <div class="reply-bar-body">
+          <span class="reply-bar-name" id="reply-bar-name"></span>
+          <span class="reply-bar-text" id="reply-bar-text"></span>
+        </div>
+        <button class="icon-btn" type="button" id="reply-cancel" aria-label="إلغاء الرد">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
 
       <form class="composer" id="composer" autocomplete="off">
         <button class="icon-btn" type="button" aria-label="ابعت صورة" id="pick-photo">
@@ -377,6 +387,46 @@
       </div>
     </div>
 
+    <!-- ================= message menu ================= -->
+    <div class="sheet" id="msg-menu" hidden>
+      <div class="sheet-card" role="dialog" aria-label="خيارات الرسالة">
+        <div class="sheet-grab"></div>
+        <div class="sheet-body">
+          <div class="rows">
+            <button class="row" type="button" id="msg-reply">
+              <span class="row-txt"><span class="row-title">رد</span><span class="row-sub">على الرسالة دي</span></span>
+            </button>
+            <button class="row" type="button" id="msg-delete-me">
+              <span class="row-txt"><span class="row-title">امسحها عندي</span><span class="row-sub">هتفضل موجودة عند الطرف التاني</span></span>
+            </button>
+            <button class="row danger" type="button" id="msg-delete-all">
+              <span class="row-txt"><span class="row-title">امسحها للكل</span><span class="row-sub">هتتمسح من عند الطرف التاني كمان</span></span>
+            </button>
+            <button class="row" type="button" id="msg-cancel">
+              <span class="row-txt"><span class="row-title">إلغاء</span></span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= chat menu ================= -->
+    <div class="sheet" id="chat-menu" hidden>
+      <div class="sheet-card" role="dialog" aria-label="خيارات المحادثة">
+        <div class="sheet-grab"></div>
+        <div class="sheet-body">
+          <div class="rows">
+            <button class="row danger" type="button" id="chat-clear">
+              <span class="row-txt"><span class="row-title">امسح المحادثة عندي</span><span class="row-sub">هتتمسح من عندك بس، الطرف التاني هيفضل شايفها</span></span>
+            </button>
+            <button class="row" type="button" id="chat-menu-cancel">
+              <span class="row-txt"><span class="row-title">إلغاء</span></span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <!-- ================= username sheet ================= -->
     <div class="sheet" id="sheet-username" hidden>
       <div class="sheet-card" role="dialog" aria-label="اسم المستخدم">
@@ -596,9 +646,9 @@
 </div>
 
 <script>window.YOVIA_API_URL = window.location.origin;</script>
-<script src="assets/js/push.js?v=19"></script>
-<script src="assets/js/qrcode.js?v=19"></script>
-    <script src="assets/js/api.js?v=19"></script>
-<script src="assets/js/app.js?v=19"></script>
+<script src="assets/js/push.js?v=20"></script>
+<script src="assets/js/qrcode.js?v=20"></script>
+    <script src="assets/js/api.js?v=20"></script>
+<script src="assets/js/app.js?v=20"></script>
 </body>
 </html>

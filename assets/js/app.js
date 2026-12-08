@@ -111,6 +111,9 @@
   var threadAvatar = document.getElementById('thread-avatar');
   var composer = document.getElementById('composer');
   var composerInput = document.getElementById('composer-input');
+  var replyBar = document.getElementById('reply-bar');
+  var replyBarName = document.getElementById('reply-bar-name');
+  var replyBarText = document.getElementById('reply-bar-text');
   var sheet = document.getElementById('sheet');
   var newName = document.getElementById('new-name');
   var toastEl = document.getElementById('toast');
@@ -120,6 +123,7 @@
 
   var currentId = null;
   var filter = '';
+  var replyTarget = null;
 
   /* ---------------- helpers ---------------- */
 
@@ -159,6 +163,14 @@
     if (!m) return conv.isGroup ? 'جروب جديد' : 'محادثة جديدة';
     var prefix = m.dir === 'out' ? 'أنت: ' : (conv.isGroup && m.sender ? m.sender + ': ' : '');
     return prefix + (m.image ? 'صورة' : m.text);
+  }
+
+  function threadStatusText(conv) {
+    if (conv.isGroup) return membersLabel(conv);
+    if (conv.id === ASSISTANT_ID || conv.assistant) return 'متصل دلوقتي';
+    if (conv.peer && conv.peer.last_seen_at) return 'آخر ظهور ' + whenLabel(conv.peer.last_seen_at);
+    if (conv.peer && conv.peer.read_receipts === false) return 'آخر ظهور مخفي';
+    return 'آخر ظهور قريب';
   }
 
   function membersLabel(conv) {
@@ -296,8 +308,7 @@
 
   function renderThread(conv) {
     threadName.textContent = conv.name;
-    threadStatus.textContent = conv.isGroup ? membersLabel(conv)
-      : ((conv.id === ASSISTANT_ID || conv.assistant) ? 'متصل دلوقتي' : 'آخر ظهور قريب');
+    threadStatus.textContent = threadStatusText(conv);
     threadAvatar.className = 'avatar avatar-xs';
     paintAvatar(threadAvatar, conv);
 
@@ -325,6 +336,8 @@
       }
       var bubble = document.createElement('div');
       bubble.className = 'bubble ' + (m.dir === 'out' ? 'out' : 'in');
+      if (m.id) bubble.setAttribute('data-msg-id', m.id);
+      if (m.deleted) bubble.classList.add('is-deleted');
       if (conv.isGroup && m.dir === 'in' && m.sender) {
         var who = document.createElement('span');
         who.className = 'bubble-sender';
@@ -337,6 +350,20 @@
         mineLabel.textContent = 'أنت';
         bubble.appendChild(mineLabel);
       }
+      if (m.reply) {
+        var quoted = document.createElement('span');
+        quoted.className = 'bubble-reply';
+        var qname = document.createElement('span');
+        qname.className = 'bubble-reply-name';
+        qname.textContent = m.reply.sender || 'رسالة';
+        var qtext = document.createElement('span');
+        qtext.className = 'bubble-reply-text';
+        qtext.textContent = m.reply.deleted ? 'رسالة اتمسحت'
+          : (m.reply.text || (m.reply.image ? 'صورة' : ''));
+        quoted.appendChild(qname);
+        quoted.appendChild(qtext);
+        bubble.appendChild(quoted);
+      }
       if (m.image) {
         bubble.classList.add('has-image');
         var pic = document.createElement('img');
@@ -347,13 +374,16 @@
         bubble.appendChild(pic);
       }
       if (m.text) bubble.appendChild(document.createTextNode(m.text));
+      if (m.deleted && !m.text && !m.image) {
+        var gone = document.createElement('span');
+        gone.className = 'bubble-gone';
+        gone.textContent = 'الرسالة دي اتمسحت';
+        bubble.appendChild(gone);
+      }
       var meta = document.createElement('span');
       meta.className = 'meta';
       meta.appendChild(document.createTextNode(timeOf(m.ts)));
-      if (m.dir === 'out') {
-        meta.insertAdjacentHTML('beforeend',
-          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m2 12.5 4 4 8-8"/><path d="m10 16.5 2 2 9-9"/></svg>');
-      }
+      if (m.dir === 'out') meta.appendChild(tickNode(m));
       bubble.appendChild(meta);
       threadEl.appendChild(bubble);
     });
@@ -378,12 +408,19 @@
     if (!conv || !text) return;
 
     if (server.on && conv.server) {
+      var replyId = replyTarget ? replyTarget.id : null;
+      var replyQuote = replyTarget ? { sender: replyTarget.sender, text: replyTarget.text, image: false, deleted: false } : null;
       addMessage(conv, text, 'out');
+      var outgoing = conv.messages[conv.messages.length - 1];
+      if (replyQuote) outgoing.reply = replyQuote;
       conv.unread = 0;
+      clearReplyTarget();
       renderThread(conv);
       scrollThread();
       renderList();
-      YoviaApi.send(conv.id, { body: text }).then(function (res) {
+      var payload = { body: text };
+      if (replyId) payload.reply_to_id = replyId;
+      YoviaApi.send(conv.id, payload).then(function (res) {
         var reply = res && res.assistant_message;
         if (reply && reply.body) {
           conv.messages.push({
@@ -496,7 +533,9 @@
     renderThread(conv);
     scrollThread();
     renderList();
+    clearReplyTarget();
     if (server.on && conv.server) {
+      markRead(conv);
       if (!conv.loaded) loadMessages(conv).catch(function () {});
       if (!conv.members) {
         YoviaApi.chat(conv.id).then(function (res) {
@@ -648,11 +687,20 @@
         '</div>';
 
     } else if (key === 'privacy') {
+      var onServer = !!(server.on && server.user);
+      var rrOn = onServer ? server.user.read_receipts !== false : state.settings.readReceipts;
+      var lsOn = onServer ? server.user.last_seen_visible !== false : state.settings.lastSeen;
       html = '<div class="list-section"><div class="rows">' +
-        rowHtml('آخر ظهور', 'مش بيتشاف من حد دلوقتي') +
-        rowHtml('علامة القراءة', 'مش بتتبعت لحد دلوقتي') +
+        '<div class="row"><span class="row-txt"><span class="row-title">علامة القراءة</span>' +
+        '<span class="row-sub">لما تقفلها، مش بنبعت لحد إنك قريت الرسالة</span></span>' +
+        '<span class="row-end">' + switchHtml('readReceipts', rrOn) + '</span></div>' +
+        '<div class="row"><span class="row-txt"><span class="row-title">آخر ظهور</span>' +
+        '<span class="row-sub">لما تقفلها، مش بنسجل آخر ظهور ولا بنوريه لحد</span></span>' +
+        '<span class="row-end">' + switchHtml('lastSeen', lsOn) + '</span></div>' +
         '</div></div>' +
-        '<div class="detail-note">التطبيق مش بيبعت آخر ظهور ولا علامات قراءة لأي حد. التحكم فيهم وتسجيلهم على السيرفر لسه مش مبني.</div>';
+        '<div class="detail-note">' + (onServer
+          ? 'اللي بيتبعت فعلاً: علامة القراءة بتوصل للطرف التاني لما تقرا، وآخر ظهور بيتشاف في المحادثة. اقفل أي واحد فيهم وهيتوقف على السيرفر، مش على الشاشة بس.'
+          : 'سجل دخول الأول، وبعدها الإعدادات دي بتتحفظ على حسابك.') + '</div>';
 
     } else if (key === 'notifications') {
       html = '<div class="list-section"><div class="rows" id="push-rows">' +
@@ -1130,9 +1178,23 @@
     var setting = event.target.closest('[data-setting]');
     if (setting) {
       var key = setting.getAttribute('data-setting');
-      state.settings[key] = !state.settings[key];
-      setting.setAttribute('aria-checked', state.settings[key] ? 'true' : 'false');
+      var next = !state.settings[key];
+      state.settings[key] = next;
+      setting.setAttribute('aria-checked', next ? 'true' : 'false');
       save();
+      if (server.on && server.user) {
+        var privacy = key === 'readReceipts' ? { read_receipts: next }
+          : (key === 'lastSeen' ? { last_seen_visible: next } : null);
+        if (privacy) {
+          YoviaApi.updateMe(privacy).then(function (res) {
+            server.user = (res && res.user) || server.user;
+            save();
+            toast('اتحفظ على حسابك');
+          }).catch(function (err) {
+            toast((err && err.message) || 'مش قادر أحفظ الإعداد');
+          });
+        }
+      }
       return;
     }
 
@@ -1201,7 +1263,8 @@
     window.location.hash = '#/account';
   });
   document.getElementById('thread-more').addEventListener('click', function () {
-    toast('خيارات المحادثة هتتضاف بعدين');
+    if (!currentId) return;
+    chatMenu.hidden = false;
   });
 
   function openSheet() {
@@ -2175,6 +2238,16 @@
   function sendImage(file) {
     var conv = find(currentId);
     if (!conv) return;
+    if (server.on && conv.server && window.YoviaApi) {
+      toast('بتبعت الصورة…');
+      YoviaApi.sendImage(conv.id, file, '', replyTarget ? replyTarget.id : null).then(function () {
+        clearReplyTarget();
+        return loadMessages(conv, true);
+      }).catch(function (err) {
+        toast((err && err.message) || 'الصورة ما اتبعتتش');
+      });
+      return;
+    }
     readImageFile(file, 900, function (url) {
       if (!url) { toast('الصورة مش اتقريت'); return; }
       conv.messages.push({ id: uid(), text: '', dir: 'out', ts: Date.now(), image: url });
@@ -2241,6 +2314,207 @@
 
   var server = { on: false, user: null, timer: null };
 
+  /* ---- delivery ticks, read markers, a list that keeps itself current ---- */
+
+  var TICK_ONE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7"/></svg>';
+  var TICK_TWO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m2 12.5 4 4 8-8"/><path d="m10 16.5 2 2 9-9"/></svg>';
+
+  function tickNode(m) {
+    var el = document.createElement('span');
+    el.className = 'tick' + (m.read ? ' is-read' : (m.delivered ? ' is-delivered' : ''));
+    el.innerHTML = (m.read || m.delivered) ? TICK_TWO : TICK_ONE;
+    el.setAttribute('aria-label', m.read ? 'اتقريت' : (m.delivered ? 'وصلت' : 'اتبعتت'));
+    return el;
+  }
+
+  var readTimer = null;
+
+  /** Tell the server this thread is open, so unread clears and ticks turn gold. */
+  function markRead(conv) {
+    if (!conv || !conv.server || !server.on) return;
+    conv.unread = 0;
+    if (readTimer) clearTimeout(readTimer);
+    readTimer = setTimeout(function () {
+      YoviaApi.markRead(conv.id).catch(function () {});
+    }, 400);
+  }
+
+  /** Refresh the list in place so a new message shows up without a reload. */
+  function mergeChats(chats) {
+    var byId = {};
+    state.conversations.forEach(function (c) { byId[c.id] = c; });
+    state.conversations = chats.map(function (chat) {
+      var conv = byId[chat.id];
+      if (!conv) return convFromChat(chat);
+      conv.name = chat.display_name || chat.title || conv.name;
+      conv.isGroup = chat.kind === 'group';
+      conv.photo = chat.display_avatar_url || null;
+      conv.unread = Number(chat.unread || 0);
+      conv.updatedAt = Date.parse(chat.last_at || chat.updated_at) || conv.updatedAt;
+      conv.server = true;
+      conv.assistant = chat.other_user_id === YoviaApi.YOVIA_ID;
+      if (!conv.messages.length && (chat.last_body || chat.last_image_path)) {
+        conv.messages = [{
+          id: 'last-' + chat.id,
+          text: chat.last_body || '',
+          dir: (server.user && chat.last_sender_id === server.user.id) ? 'out' : 'in',
+          ts: Date.parse(chat.last_at) || conv.updatedAt,
+          image: chat.last_image_url || null
+        }];
+      }
+      return conv;
+    });
+    if (currentId && !find(currentId)) currentId = null;
+    save();
+    renderList();
+  }
+
+  function pollChats() {
+    if (!server.on) return Promise.resolve();
+    return YoviaApi.chats().then(function (res) {
+      mergeChats((res && res.chats) || []);
+    }).catch(function () {});
+  }
+
+  /* ---- reply, delete a message, clear a chat ---- */
+
+  var msgMenu = document.getElementById('msg-menu');
+  var chatMenu = document.getElementById('chat-menu');
+  var msgMenuTarget = null;
+  var pressTimer = null;
+  var suppressThreadClick = false;
+
+  function setReplyTarget(conv, message) {
+    replyTarget = {
+      id: message.id,
+      sender: message.dir === 'out' ? 'أنت' : (message.sender || conv.name),
+      text: message.deleted ? 'رسالة اتمسحت' : (message.text || (message.image ? 'صورة' : ''))
+    };
+    if (replyBarName) replyBarName.textContent = replyTarget.sender;
+    if (replyBarText) replyBarText.textContent = replyTarget.text;
+    if (replyBar) replyBar.hidden = false;
+    composerInput.focus();
+  }
+
+  function clearReplyTarget() {
+    replyTarget = null;
+    if (replyBar) replyBar.hidden = true;
+  }
+
+  function openMsgMenu(bubble) {
+    var conv = find(currentId);
+    if (!conv || !bubble) return;
+    var id = bubble.getAttribute('data-msg-id');
+    var message = null;
+    (conv.messages || []).forEach(function (m) { if (m.id === id) message = m; });
+    if (!message) return;
+    msgMenuTarget = message;
+    var delAll = document.getElementById('msg-delete-all');
+    if (delAll) delAll.hidden = message.dir !== 'out';
+    var delMe = document.getElementById('msg-delete-me');
+    if (delMe) delMe.hidden = !!message.deleted;
+    msgMenu.hidden = false;
+  }
+
+  function closeMsgMenu() {
+    if (msgMenu) msgMenu.hidden = true;
+    msgMenuTarget = null;
+  }
+
+  function deleteMessage(scope) {
+    var conv = find(currentId);
+    var message = msgMenuTarget;
+    if (!conv || !message) { closeMsgMenu(); return; }
+    var finish = function () {
+      if (scope === 'all') {
+        message.deleted = true;
+        message.text = '';
+        message.image = null;
+        message.read = false;
+        message.delivered = false;
+      } else {
+        conv.messages = conv.messages.filter(function (x) { return x.id !== message.id; });
+      }
+      closeMsgMenu();
+      save();
+      if (currentId === conv.id) renderThread(conv);
+      renderList();
+      toast(scope === 'all' ? 'الرسالة اتمسحت للطرفين' : 'الرسالة اتمسحت عندك');
+    };
+    if (!conv.server || !server.on) { finish(); return; }
+    YoviaApi.deleteMessage(conv.id, message.id, scope).then(finish).catch(function (err) {
+      closeMsgMenu();
+      toast((err && err.message) || 'مش قادر أمسح الرسالة');
+    });
+  }
+
+  function clearChat() {
+    var conv = find(currentId);
+    if (chatMenu) chatMenu.hidden = true;
+    if (!conv) return;
+    var finish = function () {
+      state.conversations = state.conversations.filter(function (c) { return c.id !== conv.id; });
+      currentId = null;
+      save();
+      renderList();
+      window.location.hash = '#/chats';
+      toast('المحادثة اتمسحت عندك');
+    };
+    if (!conv.server || !server.on) { finish(); return; }
+    YoviaApi.clearChat(conv.id).then(finish).catch(function (err) {
+      toast((err && err.message) || 'مش قادر أمسح المحادثة');
+    });
+  }
+
+  if (msgMenu) {
+    document.getElementById('msg-reply').addEventListener('click', function () {
+      var conv = find(currentId);
+      if (conv && msgMenuTarget) setReplyTarget(conv, msgMenuTarget);
+      closeMsgMenu();
+    });
+    document.getElementById('msg-delete-me').addEventListener('click', function () { deleteMessage('me'); });
+    document.getElementById('msg-delete-all').addEventListener('click', function () { deleteMessage('all'); });
+    document.getElementById('msg-cancel').addEventListener('click', closeMsgMenu);
+    msgMenu.addEventListener('click', function (event) { if (event.target === msgMenu) closeMsgMenu(); });
+  }
+
+  if (chatMenu) {
+    document.getElementById('chat-clear').addEventListener('click', clearChat);
+    document.getElementById('chat-menu-cancel').addEventListener('click', function () { chatMenu.hidden = true; });
+    chatMenu.addEventListener('click', function (event) { if (event.target === chatMenu) chatMenu.hidden = true; });
+  }
+
+  var replyCancelBtn = document.getElementById('reply-cancel');
+  if (replyCancelBtn) replyCancelBtn.addEventListener('click', clearReplyTarget);
+
+  threadEl.addEventListener('pointerdown', function (event) {
+    var bubble = event.target.closest('.bubble');
+    if (!bubble) return;
+    if (pressTimer) clearTimeout(pressTimer);
+    pressTimer = setTimeout(function () {
+      pressTimer = null;
+      suppressThreadClick = true;
+      setTimeout(function () { suppressThreadClick = false; }, 700);
+      openMsgMenu(bubble);
+    }, 480);
+  });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (name) {
+    threadEl.addEventListener(name, function () {
+      if (pressTimer) { clearTimeout(pressTimer); pressTimer = null; }
+    });
+  });
+  threadEl.addEventListener('contextmenu', function (event) {
+    var bubble = event.target.closest('.bubble');
+    if (!bubble) return;
+    event.preventDefault();
+    openMsgMenu(bubble);
+  });
+  threadEl.addEventListener('click', function (event) {
+    if (!suppressThreadClick) return;
+    event.preventDefault();
+    event.stopPropagation();
+  }, true);
+
   function apiReady() { return typeof window.YoviaApi !== 'undefined'; }
 
   function convFromChat(chat) {
@@ -2272,6 +2546,10 @@
       if (local.length) state.demoConversations = local;
       state.conversations = chats.map(convFromChat);
       server.on = true;
+      if (server.user) {
+        state.settings.readReceipts = server.user.read_receipts !== false;
+        state.settings.lastSeen = server.user.last_seen_visible !== false;
+      }
       save();
       renderList();
       loadStatuses();
@@ -2289,15 +2567,26 @@
           dir: m.sender_id === mine ? 'out' : 'in',
           ts: Date.parse(m.created_at) || Date.now(),
           sender: m.is_assistant ? ASSISTANT_NAME : (m.sender_name || null),
-          image: m.image_url || null
+          image: m.image_url || null,
+          deleted: !!m.deleted,
+          delivered: !!m.delivered,
+          read: !!m.read,
+          reply: m.reply ? {
+            sender: m.reply.sender,
+            text: m.reply.body || '',
+            image: !!m.reply.image,
+            deleted: !!m.reply.deleted
+          } : null
         };
       });
+      conv.peer = (res && res.peer) || null;
       conv.loaded = true;
       if (conv.messages.length) conv.updatedAt = conv.messages[conv.messages.length - 1].ts;
       save();
       if (currentId === conv.id) {
         renderThread(conv);
         if (!quiet) scrollThread();
+        if (!document.hidden) markRead(conv);
       }
       renderList();
     }).catch(function (err) {
@@ -2356,11 +2645,14 @@
 
   function startServerPoll() {
     if (server.timer) clearInterval(server.timer);
+    var tick = 0;
     server.timer = setInterval(function () {
       if (!server.on || document.hidden) return;
+      tick++;
       var conv = currentId ? find(currentId) : null;
       if (conv && conv.server) loadMessages(conv, true).catch(function () {});
-    }, 6000);
+      if (tick % 2 === 0) pollChats();
+    }, 3000);
   }
 
   function bootServer() {
@@ -2709,7 +3001,7 @@
 
   /* The service worker caches the shell, so a plain reload can run an old build.
      Compare this build with the one the server ships and take the new one at once. */
-  var BUILD = 'v19';
+  var BUILD = 'v20';
 
   function checkBuild() {
     if (!window.fetch) return;
