@@ -162,7 +162,7 @@
     var m = lastMessage(conv);
     if (!m) return conv.isGroup ? 'جروب جديد' : 'محادثة جديدة';
     var prefix = m.dir === 'out' ? 'أنت: ' : (conv.isGroup && m.sender ? m.sender + ': ' : '');
-    return prefix + (m.image ? 'صورة' : m.text);
+    return prefix + (m.sticker ? 'استيكر' : (m.image ? 'صورة' : m.text));
   }
 
   function threadStatusText(conv) {
@@ -365,12 +365,17 @@
         bubble.appendChild(quoted);
       }
       if (m.image) {
-        bubble.classList.add('has-image');
         var pic = document.createElement('img');
-        pic.className = 'bubble-img';
         pic.src = m.image;
-        pic.alt = 'صورة';
-        pic.addEventListener('click', function () { openLightbox(m.image); });
+        if (m.sticker) {
+          pic.className = 'bubble-sticker';
+          pic.alt = 'استيكر';
+        } else {
+          bubble.classList.add('has-image');
+          pic.className = 'bubble-img';
+          pic.alt = 'صورة';
+          pic.addEventListener('click', function () { openLightbox(m.image); });
+        }
         bubble.appendChild(pic);
       }
       if (m.text) bubble.appendChild(document.createTextNode(m.text));
@@ -1423,6 +1428,136 @@
     send(text);
     composerInput.value = '';
   });
+
+  /* ---------------- stickers ---------------- */
+
+  var stickerSheet = document.getElementById('sticker-sheet');
+  var stickerPacksEl = document.getElementById('sticker-packs');
+  var stickerNote = document.getElementById('sticker-note');
+  var stickerFile = document.getElementById('sticker-file');
+  var stickerBtn = document.getElementById('sticker-btn');
+  var stickerPacks = [];
+
+  function closeStickerSheet() { if (stickerSheet) stickerSheet.hidden = true; }
+
+  function renderStickerPacks() {
+    if (!stickerPacksEl) return;
+    stickerPacksEl.innerHTML = '';
+    if (!stickerPacks.length) {
+      var empty = document.createElement('div');
+      empty.className = 'detail-note';
+      empty.textContent = 'مفيش استيكرات لسه. اضغط "أضف استيكر من جهازك" واختار ملف webp أو png أو gif.';
+      stickerPacksEl.appendChild(empty);
+      return;
+    }
+    stickerPacks.forEach(function (pack) {
+      var title = document.createElement('div');
+      title.className = 'sticker-pack-name';
+      title.textContent = pack.name;
+      stickerPacksEl.appendChild(title);
+      var grid = document.createElement('div');
+      grid.className = 'sticker-grid';
+      (pack.stickers || []).forEach(function (st) {
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'sticker-cell';
+        var img = document.createElement('img');
+        img.src = st.url || '';
+        img.alt = 'استيكر';
+        b.appendChild(img);
+        b.addEventListener('click', function () { sendSticker(st.id); });
+        grid.appendChild(b);
+      });
+      if (!(pack.stickers || []).length) {
+        var none = document.createElement('div');
+        none.className = 'detail-note';
+        none.textContent = 'الباك ده فاضي.';
+        grid.appendChild(none);
+      }
+      stickerPacksEl.appendChild(grid);
+    });
+  }
+
+  function loadStickers() {
+    if (!stickerPacksEl) return;
+    if (!(server.on && window.YoviaApi && YoviaApi.token())) {
+      stickerPacksEl.innerHTML = '';
+      stickerNote.textContent = 'الاستيكرات بتحتاج تكون متوصل بالحساب.';
+      stickerNote.hidden = false;
+      return;
+    }
+    stickerNote.hidden = true;
+    YoviaApi.stickers().then(function (res) {
+      stickerPacks = (res && res.packs) || [];
+      renderStickerPacks();
+    }).catch(function (e) {
+      stickerNote.textContent = (e && e.message) ? e.message : 'مش قادر أجيب الاستيكرات دلوقتي';
+      stickerNote.hidden = false;
+    });
+  }
+
+  function sendSticker(stickerId) {
+    var conv = find(currentId);
+    if (!conv) return;
+    if (!(server.on && conv.server && window.YoviaApi && YoviaApi.token())) {
+      toast('الاستيكرات بتحتاج تكون متوصل بالحساب');
+      return;
+    }
+    closeStickerSheet();
+    YoviaApi.send(conv.id, {
+      body: '',
+      sticker_id: stickerId,
+      reply_to_id: replyTarget ? replyTarget.id : null
+    }).then(function () {
+      clearReplyTarget();
+      return loadMessages(conv, true);
+    }).catch(function (e) {
+      toast((e && e.message) ? e.message : 'الاستيكر ما اتبعتش');
+    });
+  }
+
+  if (stickerBtn) {
+    stickerBtn.addEventListener('click', function (event) {
+      event.preventDefault();
+      event.stopPropagation();
+      if (!stickerSheet) return;
+      stickerSheet.hidden = false;
+      loadStickers();
+    });
+  }
+  if (stickerSheet) {
+    document.getElementById('sticker-close').addEventListener('click', closeStickerSheet);
+    stickerSheet.addEventListener('click', function (event) {
+      if (event.target === stickerSheet) closeStickerSheet();
+    });
+  }
+  if (stickerFile) {
+    document.getElementById('sticker-add-file').addEventListener('click', function () { stickerFile.click(); });
+    document.getElementById('sticker-new-pack').addEventListener('click', function () {
+      if (!(server.on && window.YoviaApi && YoviaApi.token())) { toast('محتاج تكون متوصل بالحساب'); return; }
+      YoviaApi.stickerPack('باكي ' + (stickerPacks.length + 1)).then(function () { loadStickers(); })
+        .catch(function (e) { toast((e && e.message) ? e.message : 'مش قادر أعمل باك'); });
+    });
+    stickerFile.addEventListener('change', function () {
+      var file = stickerFile.files && stickerFile.files[0];
+      stickerFile.value = '';
+      if (!file) return;
+      if (file.size > 512 * 1024) { toast('الاستيكر كبير أوي، خليه أقل من 512 كيلو'); return; }
+      var ready = stickerPacks[0]
+        ? Promise.resolve(stickerPacks[0])
+        : YoviaApi.stickerPack('باكي 1').then(function (res) { return res.pack; });
+      ready.then(function (pack) {
+        var reader = new FileReader();
+        reader.onload = function () {
+          YoviaApi.uploadSticker(pack.id, String(reader.result)).then(function () {
+            toast('الاستيكر اتضاف');
+            loadStickers();
+          }).catch(function (e) { toast((e && e.message) ? e.message : 'الاستيكر ما اتحملش'); });
+        };
+        reader.readAsDataURL(file);
+      }).catch(function (e) { toast((e && e.message) ? e.message : 'مش قادر أعمل باك'); });
+    });
+  }
 
   /* ---------------- emoji picker ---------------- */
 
@@ -2788,6 +2923,7 @@
           ts: Date.parse(m.created_at) || Date.now(),
           sender: m.is_assistant ? ASSISTANT_NAME : (m.sender_name || null),
           image: m.image_url || null,
+          sticker: !!m.sticker,
           deleted: !!m.deleted,
           delivered: !!m.delivered,
           read: !!m.read,

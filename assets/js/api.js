@@ -121,6 +121,10 @@
     statusView: function (id) { return request('POST', '/api/statuses/' + id + '/view'); },
     statusViewers: function (id) { return request('GET', '/api/statuses/' + id + '/views'); },
     statusReact: function (id, emoji) { return request('POST', '/api/statuses/' + id + '/react', { emoji: emoji }); },
+    stickers: function () { return request('GET', '/api/stickers'); },
+    stickerPack: function (name) { return request('POST', '/api/stickers/packs', { name: name }); },
+    uploadSticker: function (packId, dataUrl) { return request('POST', '/api/stickers', { pack_id: packId, data_url: dataUrl }); },
+    deleteSticker: function (id) { return request('DELETE', '/api/stickers/' + id); },
     statusUnreact: function (id) { return request('DELETE', '/api/statuses/' + id + '/react'); },
 
     calls: function () { return request('GET', '/api/calls'); },

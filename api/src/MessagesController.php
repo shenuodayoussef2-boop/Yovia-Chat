@@ -18,7 +18,7 @@ final class MessagesController
                                   where conversation_id = :conv and user_id = :me');
             $ack->execute([':conv' => $conversationId, ':me' => $me['id']]);
 
-            $sql = "select m.id, m.conversation_id, m.sender_id, m.body, m.image_path, m.created_at,
+            $sql = "select m.id, m.conversation_id, m.sender_id, m.body, m.image_path, m.sticker, m.created_at,
                            m.deleted_at, m.reply_to_id,
                            p.display_name as sender_name, p.is_assistant,
                            r.body as reply_body, r.image_path as reply_image_path,
@@ -61,6 +61,7 @@ final class MessagesController
                 $message['image_path'] = null;
             }
             $message['image_url'] = $deleted ? null : Storage::signedUrl($message['image_path']);
+            $message['sticker'] = !$deleted && !empty($message['sticker']);
             $message['delivered'] = $mine && $deliveredAt !== null && $ts <= $deliveredAt;
             $message['read'] = $mine && $readAt !== null && $ts <= $readAt;
 
@@ -96,6 +97,29 @@ final class MessagesController
         $text = trim((string) ($body['body'] ?? ''));
         $image = isset($body['image_path']) && $body['image_path'] !== '' ? (string) $body['image_path'] : null;
         $replyTo = isset($body['reply_to_id']) && $body['reply_to_id'] !== '' ? (string) $body['reply_to_id'] : null;
+        $stickerId = isset($body['sticker_id']) && $body['sticker_id'] !== '' ? (string) $body['sticker_id'] : null;
+
+        if ($stickerId !== null) {
+            // A sticker is copied into the conversation, so deleting the message
+            // never touches the copy the sender keeps in their own pack.
+            $sticker = Db::asOwner(function (PDO $pdo) use ($stickerId, $me): ?array {
+                $st = $pdo->prepare('select path, mime from stickers where id = :id and owner_id = :user');
+                $st->execute([':id' => $stickerId, ':user' => $me['id']]);
+                $row = $st->fetch();
+                return $row === false ? null : $row;
+            });
+            if ($sticker === null) {
+                Http::error(404, 'not_found', 'الاستيكر ده مش موجود');
+            }
+            $bytes = Storage::get((string) $sticker['path']);
+            if ($bytes === null) {
+                Http::error(502, 'sticker_unreadable', 'مش قادر أقرا الاستيكر دلوقتي');
+            }
+            $ext = ['image/webp' => 'webp', 'image/apng' => 'png', 'image/png' => 'png', 'image/gif' => 'gif'][(string) $sticker['mime']] ?? 'webp';
+            $image = $conversationId . '/sticker-' . bin2hex(random_bytes(10)) . '.' . $ext;
+            Storage::put($image, $bytes, (string) $sticker['mime']);
+            $text = '';
+        }
 
         if ($text === '' && $image === null) {
             Http::error(422, 'empty_message', 'الرسالة فاضية');
@@ -107,15 +131,15 @@ final class MessagesController
             Http::error(422, 'bad_path', 'مسار الصورة مش تابع للمحادثة دي');
         }
 
-        $message = Db::asUser($me['id'], function (PDO $pdo) use ($conversationId, $me, $text, $image, $replyTo): array {
+        $message = Db::asUser($me['id'], function (PDO $pdo) use ($conversationId, $me, $text, $image, $replyTo, $stickerId): array {
             Guard::member($pdo, $conversationId);
             if ($replyTo !== null) {
                 self::assertReplyTarget($pdo, $conversationId, $replyTo);
             }
             $st = $pdo->prepare(
-                'insert into messages (conversation_id, sender_id, body, image_path, reply_to_id)
-                 values (:conv, :sender, :body, :image, :reply)
-                 returning id, conversation_id, sender_id, body, image_path, created_at, reply_to_id'
+                'insert into messages (conversation_id, sender_id, body, image_path, reply_to_id, sticker)
+                 values (:conv, :sender, :body, :image, :reply, :sticker)
+                 returning id, conversation_id, sender_id, body, image_path, sticker, created_at, reply_to_id'
             );
             $st->execute([
                 ':conv' => $conversationId,
@@ -123,6 +147,7 @@ final class MessagesController
                 ':body' => $text,
                 ':image' => $image,
                 ':reply' => $replyTo,
+                ':sticker' => $stickerId === null ? 'false' : 'true',
             ]);
             $row = $st->fetch();
             if ($row === false) {
@@ -134,6 +159,7 @@ final class MessagesController
 
         $message['sender_name'] = $me['display_name'];
         $message['image_url'] = Storage::signedUrl($message['image_path']);
+        $message['sticker'] = !empty($message['sticker']);
         $message['delivered'] = false;
         $message['read'] = false;
         $message['deleted'] = false;
