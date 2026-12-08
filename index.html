@@ -33,7 +33,7 @@
           <span class="brand-name">يوفيا</span>
         </a>
         <nav class="topbar-actions">
-          <button class="icon-btn" type="button" aria-label="مكالمة" data-toast="المكالمات لسه مش متوصلة">
+          <button class="icon-btn" type="button" aria-label="المكالمات" id="top-calls">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.6 3.5 9 3l1.7 4-2 1.4a12 12 0 0 0 5.9 5.9l1.4-2 4 1.7-.5 2.4a2 2 0 0 1-2.2 1.6C10.6 19.4 4.6 13.4 4 5.7a2 2 0 0 1 1.6-2.2Z"/></svg>
           </button>
           <button class="icon-btn" type="button" aria-label="فيديو" data-toast="مكالمات الفيديو لسه مش متوصلة">
@@ -82,7 +82,7 @@
           <button class="icon-btn" type="button" aria-label="فيديو" data-toast="مكالمات الفيديو لسه مش متوصلة">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="12" height="12" rx="3"/><path d="M15 11l5-3v8l-5-3"/></svg>
           </button>
-          <button class="icon-btn" type="button" aria-label="مكالمة" data-toast="المكالمات لسه مش متوصلة">
+          <button class="icon-btn" type="button" aria-label="مكالمة" id="thread-call">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.6 3.5 9 3l1.7 4-2 1.4a12 12 0 0 0 5.9 5.9l1.4-2 4 1.7-.5 2.4a2 2 0 0 1-2.2 1.6C10.6 19.4 4.6 13.4 4 5.7a2 2 0 0 1 1.6-2.2Z"/></svg>
           </button>
           <button class="icon-btn" type="button" aria-label="المزيد" id="thread-more">
@@ -107,25 +107,55 @@
       </form>
     </section>
 
-    <!-- ================= status / calls ================= -->
+    <!-- ================= status ================= -->
     <section class="view" id="view-status" hidden>
       <header class="topbar">
         <div class="brand"><span class="brand-name">الحالات</span></div>
+        <nav class="topbar-actions">
+          <button class="icon-btn" type="button" id="status-new" aria-label="أضف حالة">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8.5h3l1.4-2h7.2l1.4 2h3v10H4z"/><circle cx="12" cy="13" r="3"/></svg>
+          </button>
+        </nav>
       </header>
-      <div class="empty">
-        <div class="empty-title">مفيش حالات</div>
-        <div class="empty-sub">الحالات هتظهر هنا لما تتبني</div>
+
+      <div class="account-scroll">
+        <div class="list-section">
+          <div class="rows" id="my-status"></div>
+        </div>
+        <div class="list-section">
+          <div class="section-label">التحديثات الأخيرة</div>
+          <div class="rows" id="other-status"></div>
+          <div class="status-empty" id="updates-empty">
+            مفيش تحديثات من الناس اللي بتتابعهم. أول ما حد ينشر حالة هتظهر هنا.
+          </div>
+        </div>
+        <div class="status-note">الحالة بتختفي لوحدها بعد 24 ساعة.</div>
       </div>
     </section>
 
+    <!-- ================= calls ================= -->
     <section class="view" id="view-calls" hidden>
       <header class="topbar">
         <div class="brand"><span class="brand-name">المكالمات</span></div>
+        <nav class="topbar-actions">
+          <button class="icon-btn" type="button" id="calls-clear" aria-label="امسح السجل" hidden>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V5h6v2M6.5 7l.8 12.2h9.4L17.5 7"/></svg>
+          </button>
+          <button class="icon-btn" type="button" id="call-new" aria-label="مكالمة جديدة">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.6 3.5 9 3l1.7 4-2 1.4a12 12 0 0 0 5.9 5.9l1.4-2 4 1.7-.5 2.4a2 2 0 0 1-2.2 1.6C10.6 19.4 4.6 13.4 4 5.7a2 2 0 0 1 1.6-2.2Z"/><path d="M18 3.5v5M15.5 6h5"/></svg>
+          </button>
+        </nav>
       </header>
-      <div class="empty">
+
+      <ul class="chat-list" id="call-list"></ul>
+
+      <div class="empty" id="calls-empty">
         <div class="empty-title">مفيش مكالمات</div>
-        <div class="empty-sub">سجل المكالمات هيتضاف هنا لما المكالمات تتوصل</div>
+        <div class="empty-sub">المكالمات محتاجة خط صوتي متوصل. أول ما يتوصل، السجل هيظهر هنا.</div>
+        <button class="btn" type="button" id="calls-cta">مكالمة جديدة</button>
       </div>
+
+      <div class="calls-foot" id="calls-foot" hidden>المكالمات مش متوصلة لسه، فأي محاولة بتتسجل هنا على إنها لم تتصل.</div>
     </section>
 
     <!-- ================= account ================= -->
@@ -282,6 +312,72 @@
           </div>
           <div class="sheet-note">اكتب اسم أو رقم، والمحادثة هتتفتح فاضية.</div>
         </div>
+      </div>
+    </div>
+
+    <!-- ================= status composer ================= -->
+    <div class="sheet" id="sheet-status" hidden>
+      <div class="sheet-card" role="dialog" aria-label="حالة جديدة">
+        <div class="sheet-grab"></div>
+        <div class="sheet-head">
+          <button class="icon-btn" type="button" id="status-close" aria-label="إغلاق">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+          </button>
+          <span class="sheet-title">حالة جديدة</span>
+          <span class="sheet-spacer"></span>
+        </div>
+        <div class="sheet-body">
+          <div class="status-compose bg-gold" id="status-compose">
+            <textarea id="status-text" rows="4" maxlength="140" placeholder="اكتب حالتك…" aria-label="نص الحالة"></textarea>
+            <span class="status-count" id="status-count">0/140</span>
+          </div>
+          <div class="status-bgs" id="status-bgs">
+            <button type="button" class="sw sw-gold is-on" data-bg="gold" aria-label="خلفية ذهبية"></button>
+            <button type="button" class="sw sw-slate" data-bg="slate" aria-label="خلفية رمادية"></button>
+            <button type="button" class="sw sw-ink" data-bg="ink" aria-label="خلفية داكنة"></button>
+          </div>
+          <button class="btn btn-block" type="button" id="status-post">انشر الحالة</button>
+          <div class="sheet-note">الحالة بتختفي بعد 24 ساعة، وبتتخزن على الجهاز ده بس.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= call picker ================= -->
+    <div class="sheet" id="sheet-call" hidden>
+      <div class="sheet-card" role="dialog" aria-label="مكالمة جديدة">
+        <div class="sheet-grab"></div>
+        <div class="sheet-head">
+          <button class="icon-btn" type="button" id="call-close" aria-label="إغلاق">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+          </button>
+          <span class="sheet-title">مكالمة جديدة</span>
+          <span class="sheet-spacer"></span>
+        </div>
+        <div class="sheet-body">
+          <div class="rows" id="call-picker"></div>
+          <div class="sheet-note">المكالمات مش متوصلة بخط صوتي لسه، فالمحاولة بتتسجل في السجل على إنها لم تتصل.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= status viewer ================= -->
+    <div class="viewer" id="viewer" hidden>
+      <div class="viewer-bars" id="viewer-bars"></div>
+      <div class="viewer-head">
+        <span class="avatar avatar-xs" id="viewer-avatar"></span>
+        <div class="viewer-who">
+          <span class="viewer-name" id="viewer-name"></span>
+          <span class="viewer-time" id="viewer-time"></span>
+        </div>
+        <button class="icon-btn" type="button" id="viewer-close" aria-label="إغلاق">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+      <div class="viewer-body" id="viewer-body">
+        <div class="viewer-text" id="viewer-text"></div>
+      </div>
+      <div class="viewer-foot">
+        <button class="viewer-del" type="button" id="viewer-del" hidden>حذف الحالة</button>
       </div>
     </div>
 

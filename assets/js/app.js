@@ -14,7 +14,7 @@
   /* ---------------- state ---------------- */
 
   function blank() {
-    return { conversations: [], settings: Object.assign({}, DEFAULTS) };
+    return { conversations: [], statuses: [], calls: [], settings: Object.assign({}, DEFAULTS) };
   }
 
   function load() {
@@ -25,6 +25,8 @@
         if (parsed && Array.isArray(parsed.conversations)) {
           return {
             conversations: parsed.conversations,
+            statuses: Array.isArray(parsed.statuses) ? parsed.statuses : [],
+            calls: Array.isArray(parsed.calls) ? parsed.calls : [],
             settings: Object.assign({}, DEFAULTS, parsed.settings || {})
           };
         }
@@ -436,6 +438,16 @@
     else if (hash === '#/calls') show('calls');
     else show('chats');
     renderList();
+    renderStatus();
+    renderCalls();
+
+    var splashSub = document.querySelector('#desk-splash .splash-sub');
+    if (splashSub) {
+      splashSub.textContent =
+        hash === '#/status' ? 'اختار حالة من القايمة عشان تشوفها، أو انشر واحدة جديدة' :
+        hash === '#/calls' ? 'اختار مكالمة من السجل عشان تفتح المحادثة' :
+        'اختار محادثة من القايمة، أو ابدأ واحدة جديدة';
+    }
   }
 
   /* ---------------- detail screens ---------------- */
@@ -681,11 +693,359 @@
   tickClock();
   setInterval(tickClock, 30000);
 
+  /* ================= statuses ================= */
+
+  var ME = 'يوسف شنوده';
+  var STATUS_TTL = 24 * 60 * 60 * 1000;
+  var BG_CLASS = { gold: 'bg-gold', slate: 'bg-slate', ink: 'bg-ink' };
+  var draftBg = 'gold';
+
+  var myStatusEl = document.getElementById('my-status');
+  var otherStatusEl = document.getElementById('other-status');
+  var updatesEmpty = document.getElementById('updates-empty');
+  var sheetStatus = document.getElementById('sheet-status');
+  var statusText = document.getElementById('status-text');
+  var statusCount = document.getElementById('status-count');
+  var statusCompose = document.getElementById('status-compose');
+  var statusBgs = document.getElementById('status-bgs');
+  var viewer = document.getElementById('viewer');
+  var viewerBars = document.getElementById('viewer-bars');
+  var viewerText = document.getElementById('viewer-text');
+  var viewerBody = document.getElementById('viewer-body');
+  var viewerName = document.getElementById('viewer-name');
+  var viewerTime = document.getElementById('viewer-time');
+  var viewerAvatar = document.getElementById('viewer-avatar');
+  var viewerDel = document.getElementById('viewer-del');
+
+  function ago(ts) {
+    var mins = Math.round((Date.now() - ts) / 60000);
+    if (mins < 1) return 'دلوقتي';
+    if (mins < 60) return 'منذ ' + mins + ' دقيقة';
+    var hrs = Math.round(mins / 60);
+    if (hrs < 24) return 'منذ ' + hrs + ' ساعة';
+    return 'منذ يوم';
+  }
+
+  function pruneStatuses() {
+    state.statuses = state.statuses || [];
+    var cutoff = Date.now() - STATUS_TTL;
+    var before = state.statuses.length;
+    state.statuses = state.statuses.filter(function (st) { return st.ts > cutoff; });
+    if (state.statuses.length !== before) save();
+  }
+
+  function statusRow(name, list, mine) {
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'row status-row';
+
+    var ring = document.createElement('span');
+    ring.className = 'status-ring' + (list.length ? ' has' : '') + (mine && list.length ? ' mine' : '');
+    var av = document.createElement('span');
+    av.className = 'avatar avatar-md' + (mine ? ' avatar-gold' : '');
+    av.textContent = mine ? 'ي' : (name || '؟').trim().charAt(0);
+    ring.appendChild(av);
+    btn.appendChild(ring);
+
+    var txt = document.createElement('span');
+    txt.className = 'row-txt';
+    var title = document.createElement('span');
+    title.className = 'row-title';
+    title.textContent = mine ? 'حالتي' : name;
+    var sub = document.createElement('span');
+    sub.className = 'row-sub';
+    sub.textContent = mine
+      ? (list.length ? list.length + ' حالة · ' + ago(list[list.length - 1].ts) : 'أضف حالة')
+      : list.length + ' حالة · ' + ago(list[list.length - 1].ts);
+    txt.appendChild(title);
+    txt.appendChild(sub);
+    btn.appendChild(txt);
+
+    btn.addEventListener('click', function () {
+      if (mine && !list.length) { openStatusSheet(); return; }
+      openViewer(list, mine);
+    });
+    return btn;
+  }
+
+  function renderStatus() {
+    if (!myStatusEl) return;
+    pruneStatuses();
+    myStatusEl.innerHTML = '';
+    otherStatusEl.innerHTML = '';
+
+    var mine = state.statuses.filter(function (st) { return st.mine; })
+      .sort(function (a, b) { return a.ts - b.ts; });
+    myStatusEl.appendChild(statusRow(ME, mine, true));
+
+    var groups = {}, order = [];
+    state.statuses.forEach(function (st) {
+      if (st.mine) return;
+      if (!groups[st.name]) { groups[st.name] = []; order.push(st.name); }
+      groups[st.name].push(st);
+    });
+    order.forEach(function (name) {
+      groups[name].sort(function (a, b) { return a.ts - b.ts; });
+      otherStatusEl.appendChild(statusRow(name, groups[name], false));
+    });
+
+    updatesEmpty.hidden = order.length > 0;
+    otherStatusEl.hidden = order.length === 0;
+  }
+
+  function setDraftBg(bg) {
+    draftBg = BG_CLASS[bg] ? bg : 'gold';
+    statusCompose.className = 'status-compose ' + BG_CLASS[draftBg];
+    Array.prototype.forEach.call(statusBgs.querySelectorAll('.sw'), function (sw) {
+      sw.classList.toggle('is-on', sw.getAttribute('data-bg') === draftBg);
+    });
+  }
+
+  function updateCount() {
+    statusCount.textContent = statusText.value.length + '/140';
+  }
+
+  function openStatusSheet() {
+    sheetStatus.hidden = false;
+    statusText.value = '';
+    setDraftBg('gold');
+    updateCount();
+    setTimeout(function () { statusText.focus(); }, 60);
+  }
+
+  function postStatus() {
+    var text = statusText.value.trim();
+    if (!text) { statusText.focus(); return; }
+    state.statuses = state.statuses || [];
+    state.statuses.push({ id: uid(), name: ME, text: text, bg: draftBg, ts: Date.now(), mine: true });
+    save();
+    sheetStatus.hidden = true;
+    renderStatus();
+    toast('الحالة اتنشرت');
+  }
+
+  var viewerList = [], viewerIndex = 0, viewerTimer = null, viewerIsMine = false;
+
+  function openViewer(list, mine) {
+    if (!list || !list.length) return;
+    viewerList = list.slice();
+    viewerIsMine = !!mine;
+    viewerIndex = 0;
+    viewer.hidden = false;
+    paintViewer();
+  }
+
+  function closeViewer() {
+    viewer.hidden = true;
+    clearTimeout(viewerTimer);
+    viewerTimer = null;
+    viewerList = [];
+  }
+
+  function paintViewer() {
+    var st = viewerList[viewerIndex];
+    if (!st) { closeViewer(); return; }
+
+    viewerBars.innerHTML = '';
+    viewerList.forEach(function (_, i) {
+      var bar = document.createElement('i');
+      if (i < viewerIndex) bar.className = 'done';
+      else if (i === viewerIndex) bar.className = 'on';
+      viewerBars.appendChild(bar);
+    });
+
+    viewerBody.className = 'viewer-body ' + (BG_CLASS[st.bg] || 'bg-gold');
+    viewerText.textContent = st.text;
+    viewerName.textContent = viewerIsMine ? ME : st.name;
+    viewerTime.textContent = ago(st.ts);
+    viewerAvatar.textContent = viewerIsMine ? 'ي' : (st.name || '؟').trim().charAt(0);
+    viewerAvatar.classList.toggle('avatar-gold', viewerIsMine);
+    viewerDel.hidden = !viewerIsMine;
+
+    clearTimeout(viewerTimer);
+    viewerTimer = setTimeout(nextStatus, 6000);
+  }
+
+  function nextStatus() {
+    if (viewerIndex + 1 < viewerList.length) { viewerIndex++; paintViewer(); }
+    else closeViewer();
+  }
+
+  function deleteCurrentStatus() {
+    var st = viewerList[viewerIndex];
+    if (!st) return;
+    state.statuses = (state.statuses || []).filter(function (x) { return x.id !== st.id; });
+    save();
+    closeViewer();
+    renderStatus();
+    toast('الحالة اتمسحت');
+  }
+
+  /* ================= calls ================= */
+
+  var callListEl = document.getElementById('call-list');
+  var callsEmpty = document.getElementById('calls-empty');
+  var callsFoot = document.getElementById('calls-foot');
+  var callsClear = document.getElementById('calls-clear');
+  var callPicker = document.getElementById('call-picker');
+  var sheetCall = document.getElementById('sheet-call');
+
+  function renderCalls() {
+    if (!callListEl) return;
+    state.calls = state.calls || [];
+    var calls = state.calls;
+    callListEl.innerHTML = '';
+    callsClear.hidden = calls.length === 0;
+    callsFoot.hidden = calls.length === 0;
+    callsEmpty.hidden = calls.length > 0;
+    callListEl.hidden = calls.length === 0;
+
+    calls.forEach(function (call) {
+      var li = document.createElement('li');
+      li.className = 'chat-row';
+      li.setAttribute('role', 'button');
+      li.tabIndex = 0;
+
+      var av = document.createElement('span');
+      av.className = 'avatar avatar-md';
+      av.textContent = (call.name || '؟').trim().charAt(0);
+      li.appendChild(av);
+
+      var main = document.createElement('div');
+      main.className = 'chat-main';
+      var name = document.createElement('div');
+      name.className = 'chat-name';
+      var nameSpan = document.createElement('span');
+      nameSpan.textContent = call.name;
+      name.appendChild(nameSpan);
+      main.appendChild(name);
+
+      var sub = document.createElement('div');
+      sub.className = 'chat-last call-sub';
+      sub.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6.6 3.5 9 3l1.7 4-2 1.4a12 12 0 0 0 5.9 5.9l1.4-2 4 1.7-.5 2.4a2 2 0 0 1-2.2 1.6C10.6 19.4 4.6 13.4 4 5.7a2 2 0 0 1 1.6-2.2Z"/></svg>';
+      sub.appendChild(document.createTextNode('صادرة · لم تتصل'));
+      main.appendChild(sub);
+      li.appendChild(main);
+
+      var end = document.createElement('div');
+      end.className = 'chat-end';
+      var time = document.createElement('span');
+      time.className = 'chat-time';
+      time.textContent = listTime(call.ts);
+      end.appendChild(time);
+      li.appendChild(end);
+
+      var open = function () {
+        if (call.convId && find(call.convId)) window.location.hash = '#/chat/' + call.convId;
+        else toast('المحادثة دي مش موجودة على الجهاز');
+      };
+      li.addEventListener('click', open);
+      li.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); }
+      });
+
+      callListEl.appendChild(li);
+    });
+  }
+
+  function startCall(conv) {
+    if (!conv) return;
+    state.calls = state.calls || [];
+    state.calls.unshift({ id: uid(), convId: conv.id, name: conv.name, ts: Date.now(), outcome: 'unavailable' });
+    if (state.calls.length > 60) state.calls.length = 60;
+    save();
+    renderCalls();
+    toast('المكالمات مش متوصلة لسه · المحاولة اتسجلت');
+  }
+
+  function openCallSheet() {
+    callPicker.innerHTML = '';
+    var convs = state.conversations.slice().sort(function (a, b) { return b.updatedAt - a.updatedAt; });
+    if (!convs.length) {
+      var note = document.createElement('div');
+      note.className = 'status-empty';
+      note.textContent = 'مفيش محادثات لسه. ابدأ محادثة الأول، وبعدها تقدر تعمل مكالمة.';
+      callPicker.appendChild(note);
+    }
+    convs.forEach(function (conv) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'row';
+      btn.appendChild(avatarNode(conv, 'avatar-sm'));
+      var txt = document.createElement('span');
+      txt.className = 'row-txt';
+      var title = document.createElement('span');
+      title.className = 'row-title';
+      title.textContent = conv.name;
+      txt.appendChild(title);
+      btn.appendChild(txt);
+      btn.addEventListener('click', function () {
+        sheetCall.hidden = true;
+        startCall(conv);
+      });
+      callPicker.appendChild(btn);
+    });
+    sheetCall.hidden = false;
+  }
+
+  /* ================= wiring ================= */
+
+  document.getElementById('status-new').addEventListener('click', openStatusSheet);
+  document.getElementById('status-close').addEventListener('click', function () { sheetStatus.hidden = true; });
+  sheetStatus.addEventListener('click', function (e) { if (e.target === sheetStatus) sheetStatus.hidden = true; });
+  statusText.addEventListener('input', updateCount);
+  statusBgs.addEventListener('click', function (e) {
+    var sw = e.target.closest('.sw');
+    if (sw) setDraftBg(sw.getAttribute('data-bg'));
+  });
+  document.getElementById('status-post').addEventListener('click', postStatus);
+
+  viewerBody.addEventListener('click', nextStatus);
+  document.getElementById('viewer-close').addEventListener('click', closeViewer);
+  viewerDel.addEventListener('click', function (e) { e.stopPropagation(); deleteCurrentStatus(); });
+
+  document.getElementById('call-new').addEventListener('click', openCallSheet);
+  document.getElementById('calls-cta').addEventListener('click', openCallSheet);
+  document.getElementById('call-close').addEventListener('click', function () { sheetCall.hidden = true; });
+  sheetCall.addEventListener('click', function (e) { if (e.target === sheetCall) sheetCall.hidden = true; });
+  callsClear.addEventListener('click', function () {
+    state.calls = [];
+    save();
+    renderCalls();
+    toast('سجل المكالمات اتمسح');
+  });
+  document.getElementById('thread-call').addEventListener('click', function () {
+    startCall(find(currentId));
+  });
+  document.getElementById('top-calls').addEventListener('click', function () {
+    window.location.hash = '#/calls';
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && !viewer.hidden) closeViewer();
+  });
+
   /* public hook for a future backend: YoviaChat.receive({name, text}) */
   window.YoviaChat = {
     receive: receive,
+    /* a status arriving from someone else, e.g. YoviaChat.status({name:'مريم', text:'…', bg:'slate'}) */
+    status: function (payload) {
+      if (!payload || !payload.text) return;
+      state.statuses = state.statuses || [];
+      state.statuses.push({
+        id: uid(),
+        name: payload.name || 'محادثة',
+        text: payload.text,
+        bg: BG_CLASS[payload.bg] ? payload.bg : 'gold',
+        ts: Date.now(),
+        mine: false
+      });
+      save();
+      renderStatus();
+      toast('حالة جديدة من ' + (payload.name || 'حد'));
+    },
     state: function () { return JSON.parse(JSON.stringify(state)); },
-    reset: function () { state = blank(); save(); renderList(); }
+    reset: function () { state = blank(); save(); renderList(); renderStatus(); renderCalls(); }
   };
 
   route();
