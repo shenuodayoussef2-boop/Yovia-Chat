@@ -370,6 +370,7 @@
         if (m.sticker) {
           pic.className = 'bubble-sticker';
           pic.alt = 'استيكر';
+          bubble.classList.add('is-sticker');
         } else {
           bubble.classList.add('has-image');
           pic.className = 'bubble-img';
@@ -1464,6 +1465,11 @@
         var img = document.createElement('img');
         img.src = st.url || '';
         img.alt = 'استيكر';
+        img.addEventListener('error', function () {
+          if (img.dataset.retried) return;
+          img.dataset.retried = '1';
+          setTimeout(loadStickers, 400);
+        });
         b.appendChild(img);
         b.addEventListener('click', function () { sendSticker(st.id); });
         grid.appendChild(b);

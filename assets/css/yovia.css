@@ -1186,3 +1186,7 @@ body #status-views-sheet { z-index: 55; }
   cursor: pointer;
 }
 .sticker-add:hover { border-color: #2f3440; }
+
+/* a sticker stands on its own: no bubble behind it */
+.bubble.is-sticker { background: none; padding: 0; }
+.bubble.is-sticker .meta { color: var(--muted); }
