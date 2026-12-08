@@ -105,6 +105,9 @@
     calls: function () { return request('GET', '/api/calls'); },
     logCall: function (body) { return request('POST', '/api/calls', body); },
 
+    signal: function (body) { return request('POST', '/api/calls/signal', body); },
+    signals: function (since) { return request('GET', '/api/calls/signal?since=' + encodeURIComponent(since || '')); },
+
     health: function () { return request('GET', '/api/health'); }
   };
 })();

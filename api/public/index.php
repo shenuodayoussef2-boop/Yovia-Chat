@@ -56,6 +56,8 @@ $routes = [
     ['POST',   '#^/api/push/test$#',                                 'PushController::test'],
     ['GET',    '#^/api/calls$#',                                     'MiscController::calls'],
     ['POST',   '#^/api/calls$#',                                     'MiscController::logCall'],
+    ['POST',   '#^/api/calls/signal$#',                              'MiscController::callSignalPost'],
+    ['GET',    '#^/api/calls/signal$#',                              'MiscController::callSignalGet'],
 ];
 
 foreach ($routes as [$routeMethod, $pattern, $handler]) {

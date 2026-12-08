@@ -36,6 +36,60 @@ final class MiscController
         Http::json(['users' => $users]);
     }
 
+
+    /** Post one signalling message (offer, answer, ICE, hang-up). */
+    public static function callSignalPost(): never
+    {
+        $me = Auth::user();
+        $body = Http::body();
+        $cid = Http::requireString($body, 'conversation_id', 40);
+        $callId = Http::requireString($body, 'call_id', 60);
+        $kind = Http::requireString($body, 'kind', 12);
+        if (!in_array($kind, ['ring', 'offer', 'answer', 'ice', 'decline', 'hangup'], true)) {
+            Http::error(422, 'bad_kind', 'نوع الإشارة غلط');
+        }
+        $payload = $body['payload'] ?? null;
+
+        Db::asUser($me['id'], function (PDO $pdo) use ($me, $cid, $callId, $kind, $payload): void {
+            $pdo->exec("delete from call_signals where created_at < now() - interval '1 hour'");
+            $st = $pdo->prepare(
+                'insert into call_signals (conversation_id, call_id, from_user, kind, payload)
+                 values (:c, :k, :f, :kind, cast(:p as jsonb))'
+            );
+            $st->execute([
+                ':c' => $cid,
+                ':k' => $callId,
+                ':f' => $me['id'],
+                ':kind' => $kind,
+                ':p' => $payload === null ? null : json_encode($payload, JSON_UNESCAPED_UNICODE),
+            ]);
+        });
+
+        Http::json(['ok' => true], 201);
+    }
+
+    /** Everything addressed to me since the given time, newest last. */
+    public static function callSignalGet(): never
+    {
+        $me = Auth::user();
+        $since = trim((string) (Http::query('since') ?? ''));
+
+        $rows = Db::asUser($me['id'], function (PDO $pdo) use ($me, $since): array {
+            $st = $pdo->prepare(
+                'select id, conversation_id, call_id, from_user, kind, payload, created_at
+                 from call_signals
+                 where from_user <> :me
+                   and created_at > coalesce(cast(:since as timestamptz), now() - interval \'2 minutes\')
+                 order by created_at asc
+                 limit 200'
+            );
+            $st->execute([':me' => $me['id'], ':since' => $since === '' ? null : $since]);
+            return $st->fetchAll();
+        });
+
+        Http::json(['signals' => $rows]);
+    }
+
     public static function statuses(): never
     {
         $me = Auth::user();
