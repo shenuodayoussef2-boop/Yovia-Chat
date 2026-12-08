@@ -1202,6 +1202,7 @@
 
   function startCall(conv) {
     if (!conv) return;
+    if (server.on && conv.server && callSupported()) { beginCall(conv, false); return; }
     state.calls = state.calls || [];
     state.calls.unshift({ id: uid(), convId: conv.id, name: conv.name, ts: Date.now(), outcome: 'unavailable' });
     if (state.calls.length > 60) state.calls.length = 60;
@@ -1336,6 +1337,7 @@
     return hydrate().then(function () {
       server.on = true;
       startServerPoll();
+      startCallPolling();
       if (window.YoviaPush) window.YoviaPush.enable({ token: YoviaApi.token(), base: YoviaApi.base(), quiet: true });
       route();
       toast('أهلاً بيك');
@@ -1871,6 +1873,7 @@
       server.on = true;
       if (state.session) auth.hidden = true;
       startServerPoll();
+      startCallPolling();
       if (window.YoviaPush) window.YoviaPush.enable({ token: YoviaApi.token(), base: YoviaApi.base(), quiet: true });
       var conv = currentId ? find(currentId) : null;
       if (conv && conv.server) loadMessages(conv).catch(function () {});
@@ -1878,6 +1881,266 @@
       server.on = false;
     });
   }
+
+
+  /* ================= real calls (WebRTC) ================= */
+
+  var callEl = document.getElementById('call-screen');
+  var callRemoteEl = document.getElementById('call-remote');
+  var callLocalEl = document.getElementById('call-local');
+  var callNameEl = document.getElementById('call-name');
+  var callStatusEl = document.getElementById('call-status');
+  var callAvatarEl = document.getElementById('call-avatar');
+  var callAcceptBtn = document.getElementById('call-accept');
+  var callDeclineBtn = document.getElementById('call-decline');
+  var callHangupBtn = document.getElementById('call-hangup');
+  var callMuteBtn = document.getElementById('call-mute');
+  var callCamBtn = document.getElementById('call-cam');
+
+  var RTC_CONFIG = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
+  var activeCall = null;
+  var callSince = '';   // '' lets the server pick a recent window, so a wrong device clock cannot lose a call
+  var callPollTimer = null;
+
+  function callSupported() {
+    return !!(window.RTCPeerConnection && navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+  }
+
+  function setCallStatus(text) { if (callStatusEl) callStatusEl.textContent = text; }
+
+  // jsonb comes back as a JSON string over PDO; normalise it.
+  function sigPayload(sig) {
+    if (!sig || sig.payload == null) return null;
+    if (typeof sig.payload === 'string') {
+      try { return JSON.parse(sig.payload); } catch (e) { return null; }
+    }
+    return sig.payload;
+  }
+
+  function callSignal(kind, payload) {
+    if (!activeCall || !server.on) return Promise.resolve();
+    return YoviaApi.signal({
+      conversation_id: activeCall.convId,
+      call_id: activeCall.id,
+      kind: kind,
+      payload: payload || null
+    }).catch(function () {});
+  }
+
+  function getMedia(withVideo) {
+    return navigator.mediaDevices.getUserMedia({
+      audio: true,
+      video: withVideo ? { facingMode: 'user', width: { ideal: 640 } } : false
+    });
+  }
+
+  function newPeer() {
+    var pc = new RTCPeerConnection(RTC_CONFIG);
+    pc.onicecandidate = function (e) {
+      if (e.candidate) callSignal('ice', e.candidate.toJSON());
+    };
+    pc.ontrack = function (e) {
+      if (e.streams && e.streams[0]) {
+        callRemoteEl.srcObject = e.streams[0];
+        callRemoteEl.play().catch(function () {});
+      }
+    };
+    pc.onconnectionstatechange = function () {
+      if (!activeCall || activeCall.pc !== pc) return;
+      if (pc.connectionState === 'connected') setCallStatus('متصل');
+      if (pc.connectionState === 'failed') {
+        setCallStatus('مش قادرين نوصل الاتصال');
+        setTimeout(function () { if (activeCall && activeCall.pc === pc) endCall(true, 'hangup'); }, 1200);
+      }
+    };
+    return pc;
+  }
+
+  function flushIce() {
+    if (!activeCall || !activeCall.pc || !activeCall.pc.remoteDescription) return;
+    var queue = activeCall.iceQueue || [];
+    activeCall.iceQueue = [];
+    queue.forEach(function (c) { activeCall.pc.addIceCandidate(c).catch(function () {}); });
+  }
+
+  function showCallScreen(show) { if (callEl) callEl.hidden = !show; }
+
+  function resetCallButtons(role, incoming) {
+    var incomingNow = !!incoming;
+    callAcceptBtn.hidden = !incomingNow;
+    callDeclineBtn.hidden = !incomingNow;
+    callHangupBtn.hidden = incomingNow;
+    callMuteBtn.hidden = incomingNow;
+    callCamBtn.hidden = incomingNow;
+    callMuteBtn.classList.remove('on');
+    callCamBtn.classList.remove('on');
+  }
+
+  function endCall(notify, kind) {
+    if (!activeCall) return;
+    var c = activeCall;
+    activeCall = null;
+    if (notify) {
+      YoviaApi.signal({ conversation_id: c.convId, call_id: c.id, kind: kind || 'hangup', payload: null }).catch(function () {});
+    }
+    try { if (c.pc) c.pc.close(); } catch (e) {}
+    try { if (c.stream) c.stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
+    callRemoteEl.srcObject = null;
+    callLocalEl.srcObject = null;
+    callLocalEl.hidden = true;
+    showCallScreen(false);
+    setCallStatus('بيتصل…');
+  }
+
+  function beginCall(conv, withVideo) {
+    if (activeCall) { toast('فيه مكالمة شغالة'); return; }
+    if (!callSupported()) { toast('المتصفح ده مش بيدعم المكالمات'); return; }
+    activeCall = {
+      id: 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
+      convId: conv.id,
+      role: 'caller',
+      video: !!withVideo,
+      iceQueue: []
+    };
+    callNameEl.textContent = conv.name || 'مكالمة';
+    callAvatarEl.textContent = (conv.name || 'ي').charAt(0);
+    resetCallButtons('caller', false);
+    setCallStatus(withVideo ? 'مكالمة فيديو بتتصل…' : 'بتصل…');
+    showCallScreen(true);
+
+    getMedia(withVideo).then(function (stream) {
+      if (!activeCall) { stream.getTracks().forEach(function (t) { t.stop(); }); return; }
+      activeCall.stream = stream;
+      callLocalEl.srcObject = stream;
+      callLocalEl.hidden = !withVideo;
+      var pc = newPeer();
+      activeCall.pc = pc;
+      stream.getTracks().forEach(function (t) { pc.addTrack(t, stream); });
+      return pc.createOffer().then(function (offer) {
+        return pc.setLocalDescription(offer);
+      }).then(function () {
+        return callSignal('offer', {
+          sdp: pc.localDescription.sdp,
+          type: pc.localDescription.type,
+          video: !!withVideo
+        });
+      });
+    }).catch(function (err) {
+      toast('مش قادر أفتح المايك أو الكاميرا: ' + ((err && err.message) || ''));
+      endCall(true, 'hangup');
+    });
+  }
+
+  function acceptCall() {
+    if (!activeCall || activeCall.role !== 'callee' || !activeCall.offer) return;
+    var withVideo = !!activeCall.video;
+    resetCallButtons('callee', false);
+    setCallStatus('بيوصل…');
+    getMedia(withVideo).then(function (stream) {
+      if (!activeCall) { stream.getTracks().forEach(function (t) { t.stop(); }); return; }
+      activeCall.stream = stream;
+      callLocalEl.srcObject = stream;
+      callLocalEl.hidden = !withVideo;
+      var pc = newPeer();
+      activeCall.pc = pc;
+      stream.getTracks().forEach(function (t) { pc.addTrack(t, stream); });
+      return pc.setRemoteDescription({ type: 'offer', sdp: activeCall.offer.sdp })
+        .then(function () { return pc.createAnswer(); })
+        .then(function (answer) { return pc.setLocalDescription(answer); })
+        .then(function () {
+          flushIce();
+          return callSignal('answer', { sdp: pc.localDescription.sdp, type: pc.localDescription.type });
+        });
+    }).catch(function (err) {
+      toast('مش قادر أفتح المايك أو الكاميرا: ' + ((err && err.message) || ''));
+      endCall(true, 'decline');
+    });
+  }
+
+  function incomingCall(sig) {
+    if (activeCall) return;
+    var conv = find(sig.conversation_id) || { id: sig.conversation_id, name: 'مكالمة' };
+    var payload = sigPayload(sig) || {};
+    activeCall = {
+      id: sig.call_id,
+      convId: sig.conversation_id,
+      role: 'callee',
+      video: !!payload.video,
+      offer: payload,
+      iceQueue: []
+    };
+    callNameEl.textContent = conv.name || 'مكالمة';
+    callAvatarEl.textContent = (conv.name || 'ي').charAt(0);
+    resetCallButtons('callee', true);
+    setCallStatus(activeCall.video ? 'مكالمة فيديو جاية' : 'مكالمة جاية');
+    showCallScreen(true);
+  }
+
+  function handleSignal(sig) {
+    if (sig.kind === 'offer') {
+      if (!activeCall) incomingCall(sig);
+      return;
+    }
+    if (!activeCall || sig.call_id !== activeCall.id) {
+      return;
+    }
+    if (sig.kind === 'answer' && activeCall.pc) {
+      var answerPayload = sigPayload(sig) || {};
+      activeCall.pc.setRemoteDescription({ type: 'answer', sdp: answerPayload.sdp })
+        .then(flushIce)
+        .catch(function () {});
+      return;
+    }
+    if (sig.kind === 'ice') {
+      var cand = sigPayload(sig);
+      if (activeCall.pc && activeCall.pc.remoteDescription) {
+        activeCall.pc.addIceCandidate(cand).catch(function () {});
+      } else {
+        (activeCall.iceQueue = activeCall.iceQueue || []).push(cand);
+      }
+      return;
+    }
+    if (sig.kind === 'decline' || sig.kind === 'hangup') {
+      endCall(false);
+      toast(sig.kind === 'decline' ? 'المكالمة اترفضت' : 'المكالمة اتقفلت');
+    }
+  }
+
+  function pollCallSignals() {
+    if (!server.on || document.hidden) return;
+    YoviaApi.signals(callSince).then(function (res) {
+      var list = (res && res.signals) || [];
+      list.forEach(function (sig) {
+        callSince = sig.created_at;
+        handleSignal(sig);
+      });
+    }).catch(function () {});
+  }
+
+  function startCallPolling() {
+    if (callPollTimer) clearInterval(callPollTimer);
+    callPollTimer = setInterval(pollCallSignals, 2000);
+  }
+
+  if (callAcceptBtn) callAcceptBtn.addEventListener('click', acceptCall);
+  if (callDeclineBtn) callDeclineBtn.addEventListener('click', function () { endCall(true, 'decline'); });
+  if (callHangupBtn) callHangupBtn.addEventListener('click', function () { endCall(true, 'hangup'); });
+  if (callMuteBtn) callMuteBtn.addEventListener('click', function () {
+    if (!activeCall || !activeCall.stream) return;
+    var tracks = activeCall.stream.getAudioTracks();
+    var on = !tracks.every(function (t) { return !t.enabled; });
+    tracks.forEach(function (t) { t.enabled = !on; });
+    callMuteBtn.classList.toggle('on', on);
+  });
+  if (callCamBtn) callCamBtn.addEventListener('click', function () {
+    if (!activeCall || !activeCall.stream) return;
+    var tracks = activeCall.stream.getVideoTracks();
+    if (!tracks.length) { toast('المكالمة دي صوت بس'); return; }
+    var on = !tracks.every(function (t) { return !t.enabled; });
+    tracks.forEach(function (t) { t.enabled = !on; });
+    callCamBtn.classList.toggle('on', on);
+    callLocalEl.hidden = on;
+  });
 
   /* public hook for a future backend: YoviaChat.receive({name, text}) */
   window.YoviaChat = {
