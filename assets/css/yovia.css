@@ -803,3 +803,113 @@ button.row:first-child { border-top: 0; }
 /* hidden must win over the button display rules */
 .icon-btn[hidden], .row[hidden], .chat-list[hidden] { display: none; }
 .sw-ink { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .14); }
+
+/* ---------------- login ---------------- */
+.auth {
+  position: absolute;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 28px 24px;
+  background: radial-gradient(90% 60% at 50% 0%, #12141b 0%, #07080b 70%);
+}
+.auth[hidden] { display: none; }
+.auth-card { width: 100%; max-width: 340px; display: flex; flex-direction: column; align-items: center; text-align: center; }
+.auth-mark { width: 64px; height: 64px; margin-bottom: 12px; }
+.auth-title { font-size: 22px; font-weight: 600; }
+.auth-step { width: 100%; margin-top: 22px; }
+.auth-step[hidden] { display: none; }
+.auth-sub { font-size: 12.5px; color: var(--muted); margin-bottom: 14px; }
+.auth-field { display: flex; gap: 8px; }
+.auth-field select,
+.auth-field input {
+  height: 48px;
+  border-radius: 14px;
+  border: 1px solid var(--hair);
+  background: var(--surface);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 15px;
+  padding: 0 14px;
+}
+.auth-field select { flex: none; width: 90px; direction: ltr; text-align: center; }
+.auth-field input { flex: 1; min-width: 0; direction: ltr; text-align: left; }
+.auth-field input::placeholder { color: var(--muted); }
+.auth-field select:focus,
+.auth-field input:focus { outline: none; border-color: #333846; }
+.auth-err { color: var(--danger); font-size: 12px; margin-top: 8px; text-align: start; }
+.auth-err[hidden] { display: none; }
+.auth-note { font-size: 11.5px; color: var(--muted); line-height: 1.9; margin-top: 14px; }
+.auth .btn-block { margin-top: 16px; }
+.auth-phone-line { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 13.5px; margin-bottom: 16px; }
+.link {
+  background: none;
+  border: 0;
+  color: var(--gold-soft);
+  font-family: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+  padding: 4px;
+}
+.link-center { display: block; margin: 10px auto 0; }
+.link:disabled { color: var(--muted); cursor: default; }
+.code-boxes { display: flex; gap: 8px; justify-content: center; }
+.code-box {
+  width: 44px;
+  height: 54px;
+  border-radius: 12px;
+  border: 1px solid var(--hair);
+  background: var(--surface);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 22px;
+  font-weight: 600;
+  text-align: center;
+}
+.code-box:focus { outline: none; border-color: var(--gold); }
+.demo-code { margin-top: 14px; font-size: 12px; color: var(--muted); }
+.demo-code b {
+  color: var(--gold-soft);
+  font-size: 14px;
+  letter-spacing: 2px;
+  direction: ltr;
+  display: inline-block;
+}
+
+/* ---------------- groups ---------------- */
+.group-name { display: flex; align-items: center; gap: 12px; padding: 10px 14px; }
+.group-name input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  outline: none;
+}
+.group-name input::placeholder { color: var(--muted); font-weight: 400; }
+.avatar-group { background: #1d1a12; color: var(--gold-soft); }
+.avatar-group svg { width: 55%; height: 55%; }
+.member-row { gap: 12px; }
+.member-tick {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1.5px solid #333846;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.member-tick svg { width: 13px; height: 13px; color: #17130a; opacity: 0; }
+.member-row.is-picked .member-tick { background: var(--gold); border-color: var(--gold); }
+.member-row.is-picked .member-tick svg { opacity: 1; }
+.bubble-sender { display: block; font-size: 11.5px; font-weight: 600; color: var(--gold-soft); margin-bottom: 3px; }
+.group-head { display: flex; flex-direction: column; align-items: center; padding: 10px 16px 18px; }
+.avatar-lg { width: 88px; height: 88px; font-size: 30px; }
+.group-head-name { font-size: 17px; font-weight: 600; margin-top: 10px; }
+.group-head-sub { font-size: 12px; color: var(--muted); margin-top: 3px; }

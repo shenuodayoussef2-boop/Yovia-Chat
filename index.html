@@ -179,7 +179,7 @@
             </span>
           </div>
           <div class="profile-name">يوسف شنوده</div>
-          <div class="profile-phone">+20 122 901 0082</div>
+          <div class="profile-phone" id="profile-phone">+20 122 901 0082</div>
         </div>
 
         <div class="list-section">
@@ -261,6 +261,51 @@
       <div class="account-scroll" id="detail-body"></div>
     </section>
 
+    <!-- ================= new group ================= -->
+    <section class="view" id="view-groupnew" hidden>
+      <header class="sheet-head">
+        <button class="icon-btn" type="button" data-back aria-label="رجوع">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg>
+        </button>
+        <span class="sheet-title">جروب جديد</span>
+        <span class="sheet-spacer"></span>
+      </header>
+      <div class="account-scroll">
+        <div class="list-section">
+          <div class="group-name">
+            <span class="avatar avatar-md avatar-group" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><circle cx="9" cy="9" r="3.2"/><path d="M3.5 19c.6-3 2.8-4.6 5.5-4.6s4.9 1.6 5.5 4.6"/><path d="M16 7.2a3 3 0 0 1 0 5.6M17.5 14.7c1.7.6 2.8 2 3.2 4.3"/></svg>
+            </span>
+            <input id="group-name" type="text" maxlength="40" placeholder="اسم الجروب" aria-label="اسم الجروب">
+          </div>
+        </div>
+        <div class="list-section">
+          <div class="section-label">الأعضاء</div>
+          <div class="rows" id="group-members"></div>
+          <div class="field">
+            <input id="group-add-name" type="text" placeholder="اسم أو رقم عضو جديد" aria-label="اسم أو رقم عضو جديد">
+            <button class="btn btn-sm" type="button" id="group-add">ضيف</button>
+          </div>
+        </div>
+        <div class="list-section">
+          <button class="btn btn-block" type="button" id="group-create">إنشاء الجروب</button>
+        </div>
+        <div class="detail-note">الأعضاء بيتختاروا من المحادثات اللي عندك، أو تضيف اسم جديد من فوق. الجروب بيتفتح كمحادثة عادية في القايمة.</div>
+      </div>
+    </section>
+
+    <!-- ================= group info ================= -->
+    <section class="view" id="view-groupinfo" hidden>
+      <header class="sheet-head">
+        <button class="icon-btn" type="button" data-back aria-label="رجوع">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg>
+        </button>
+        <span class="sheet-title" id="groupinfo-title">الجروب</span>
+        <span class="sheet-spacer"></span>
+      </header>
+      <div class="account-scroll" id="groupinfo-body"></div>
+    </section>
+
     <!-- desktop placeholder when no conversation is open -->
     <div class="desk-splash" id="desk-splash">
       <img class="splash-mark" src="assets/img/logo.svg" alt="">
@@ -297,6 +342,14 @@
         </div>
         <div class="sheet-body">
           <div class="rows">
+            <button class="row" type="button" id="new-group">
+              <span class="row-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><circle cx="9" cy="9" r="3.2"/><path d="M3.5 19c.6-3 2.8-4.6 5.5-4.6s4.9 1.6 5.5 4.6"/><path d="M16 7.2a3 3 0 0 1 0 5.6M17.5 14.7c1.7.6 2.8 2 3.2 4.3"/></svg></span>
+              <span class="row-txt">
+                <span class="row-title">جروب جديد</span>
+                <span class="row-sub">اسم الجروب والأعضاء</span>
+              </span>
+              <span class="row-end"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg></span>
+            </button>
             <button class="row" type="button" id="chat-yovia">
               <span class="row-ico row-ico-gold"><img src="assets/img/logo.svg" alt=""></span>
               <span class="row-txt">
@@ -378,6 +431,54 @@
       </div>
       <div class="viewer-foot">
         <button class="viewer-del" type="button" id="viewer-del" hidden>حذف الحالة</button>
+      </div>
+    </div>
+
+    <!-- ================= login ================= -->
+    <div class="auth" id="auth" hidden>
+      <div class="auth-card">
+        <img class="auth-mark" src="assets/img/logo.svg" alt="يوفيا">
+        <div class="auth-title">يوفيا شات</div>
+
+        <div class="auth-step" id="auth-phone-step">
+          <div class="auth-sub">ادخل برقم موبايلك</div>
+          <div class="auth-field">
+            <select id="auth-cc" aria-label="كود الدولة">
+              <option value="+20" selected>+20</option>
+              <option value="+966">+966</option>
+              <option value="+971">+971</option>
+              <option value="+965">+965</option>
+              <option value="+974">+974</option>
+              <option value="+1">+1</option>
+              <option value="+44">+44</option>
+            </select>
+            <input id="auth-phone" type="tel" inputmode="numeric" autocomplete="tel" placeholder="122 901 0082" aria-label="رقم الموبايل">
+          </div>
+          <div class="auth-err" id="auth-err" hidden></div>
+          <button class="btn btn-block" type="button" id="auth-send">ابعت الكود</button>
+          <div class="auth-note">مفيش رسايل SMS حقيقية لسه، فالكود بيظهر على الشاشة بدل ما يتبعت.</div>
+        </div>
+
+        <div class="auth-step" id="auth-code-step" hidden>
+          <div class="auth-sub">كتب الكود اللي وصلك</div>
+          <div class="auth-phone-line">
+            <span id="auth-phone-shown" dir="ltr"></span>
+            <button class="link" type="button" id="auth-edit">تغيير</button>
+          </div>
+          <div class="code-boxes" id="code-boxes" dir="ltr">
+            <input class="code-box" type="tel" inputmode="numeric" maxlength="1" aria-label="خانة ١">
+            <input class="code-box" type="tel" inputmode="numeric" maxlength="1" aria-label="خانة ٢">
+            <input class="code-box" type="tel" inputmode="numeric" maxlength="1" aria-label="خانة ٣">
+            <input class="code-box" type="tel" inputmode="numeric" maxlength="1" aria-label="خانة ٤">
+            <input class="code-box" type="tel" inputmode="numeric" maxlength="1" aria-label="خانة ٥">
+            <input class="code-box" type="tel" inputmode="numeric" maxlength="1" aria-label="خانة ٦">
+          </div>
+          <div class="demo-code">الكود التجريبي: <b id="demo-code">000000</b></div>
+          <div class="auth-err" id="code-err" hidden>الكود غلط، جرب تاني</div>
+          <button class="btn btn-block" type="button" id="auth-verify">تأكيد</button>
+          <button class="link link-center" type="button" id="auth-resend">ابعت الكود تاني</button>
+          <button class="link link-center" type="button" id="auth-back">رجوع</button>
+        </div>
       </div>
     </div>
 

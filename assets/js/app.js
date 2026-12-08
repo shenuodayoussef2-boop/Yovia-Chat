@@ -14,7 +14,7 @@
   /* ---------------- state ---------------- */
 
   function blank() {
-    return { conversations: [], statuses: [], calls: [], settings: Object.assign({}, DEFAULTS) };
+    return { conversations: [], statuses: [], calls: [], session: null, settings: Object.assign({}, DEFAULTS) };
   }
 
   function load() {
@@ -27,6 +27,7 @@
             conversations: parsed.conversations,
             statuses: Array.isArray(parsed.statuses) ? parsed.statuses : [],
             calls: Array.isArray(parsed.calls) ? parsed.calls : [],
+            session: parsed.session || null,
             settings: Object.assign({}, DEFAULTS, parsed.settings || {})
           };
         }
@@ -85,7 +86,9 @@
     status: document.getElementById('view-status'),
     calls: document.getElementById('view-calls'),
     account: document.getElementById('view-account'),
-    detail: document.getElementById('view-detail')
+    detail: document.getElementById('view-detail'),
+    groupnew: document.getElementById('view-groupnew'),
+    groupinfo: document.getElementById('view-groupinfo')
   };
   var tabbar = document.getElementById('tabbar');
   var listEl = document.getElementById('chat-list');
@@ -145,13 +148,27 @@
 
   function preview(conv) {
     var m = lastMessage(conv);
-    if (!m) return 'محادثة جديدة';
+    if (!m) return conv.isGroup ? 'جروب جديد' : 'محادثة جديدة';
+    if (conv.isGroup) {
+      return (m.dir === 'out' ? 'أنت: ' : (m.sender ? m.sender + ': ' : '')) + m.text;
+    }
     return (m.dir === 'out' ? 'أنت: ' : '') + m.text;
+  }
+
+  function membersLabel(conv) {
+    var n = (conv.members || []).length;
+    return n + ' أعضاء';
+  }
+
+  function groupAvatar(el) {
+    el.classList.add('avatar-group');
+    el.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><circle cx="9" cy="9" r="3.2"/><path d="M3.5 19c.6-3 2.8-4.6 5.5-4.6s4.9 1.6 5.5 4.6"/><path d="M16 7.2a3 3 0 0 1 0 5.6M17.5 14.7c1.7.6 2.8 2 3.2 4.3"/></svg>';
   }
 
   function avatarNode(conv, sizeClass) {
     var el = document.createElement('span');
     el.className = 'avatar ' + sizeClass;
+    if (conv.isGroup) { groupAvatar(el); return el; }
     if (conv.id === ASSISTANT_ID) {
       el.classList.add('avatar-mark');
       var img = document.createElement('img');
@@ -259,9 +276,13 @@
 
   function renderThread(conv) {
     threadName.textContent = conv.name;
-    threadStatus.textContent = conv.id === ASSISTANT_ID ? 'متصل دلوقتي' : 'آخر ظهور قريب';
+    threadStatus.textContent = conv.isGroup ? membersLabel(conv)
+      : (conv.id === ASSISTANT_ID ? 'متصل دلوقتي' : 'آخر ظهور قريب');
     threadAvatar.innerHTML = '';
-    if (conv.id === ASSISTANT_ID) {
+    threadAvatar.classList.remove('avatar-group');
+    if (conv.isGroup) {
+      groupAvatar(threadAvatar);
+    } else if (conv.id === ASSISTANT_ID) {
       threadAvatar.classList.add('avatar-mark');
       var img = document.createElement('img');
       img.src = 'assets/img/logo.svg';
@@ -296,6 +317,12 @@
       }
       var bubble = document.createElement('div');
       bubble.className = 'bubble ' + (m.dir === 'out' ? 'out' : 'in');
+      if (conv.isGroup && m.dir === 'in' && m.sender) {
+        var who = document.createElement('span');
+        who.className = 'bubble-sender';
+        who.textContent = m.sender;
+        bubble.appendChild(who);
+      }
       bubble.appendChild(document.createTextNode(m.text));
       var meta = document.createElement('span');
       meta.className = 'meta';
@@ -315,8 +342,8 @@
 
   /* ---------------- messages ---------------- */
 
-  function addMessage(conv, text, dir) {
-    conv.messages.push({ id: uid(), text: text, dir: dir, ts: Date.now() });
+  function addMessage(conv, text, dir, sender) {
+    conv.messages.push({ id: uid(), text: text, dir: dir, ts: Date.now(), sender: sender || null });
     conv.updatedAt = Date.now();
     if (dir === 'in') conv.unread = (conv.unread || 0) + 1;
     save();
@@ -353,7 +380,7 @@
       };
       state.conversations.push(conv);
     }
-    addMessage(conv, payload.text, 'in');
+    addMessage(conv, payload.text, 'in', payload.sender);
     if (window.location.hash === '#/chat/' + conv.id && !document.hidden) {
       conv.unread = 0;
       renderThread(conv);
@@ -383,7 +410,7 @@
 
     if (wide) {
       // two panes: the list stays beside whatever opens on the main side
-      if (name === 'thread' || name === 'account' || name === 'detail') {
+      if (name === 'thread' || name === 'account' || name === 'detail' || name === 'groupnew' || name === 'groupinfo') {
         visible[name] = true;
         visible.chats = true;
       } else {
@@ -400,7 +427,7 @@
     tabbar.hidden = wide ? false : !(name === 'chats' || name === 'status' || name === 'calls');
     document.body.setAttribute('data-view', name);
 
-    var tabFor = (name === 'thread' || name === 'account' || name === 'detail') ? 'chats' : name;
+    var tabFor = (name === 'thread' || name === 'account' || name === 'detail' || name === 'groupnew' || name === 'groupinfo') ? 'chats' : name;
     Array.prototype.forEach.call(tabbar.querySelectorAll('.tab'), function (tab) {
       tab.classList.toggle('is-active', tab.getAttribute('data-tab') === tabFor);
     });
@@ -426,6 +453,18 @@
       openThread(decodeURIComponent(match[1]));
       return;
     }
+    if (hash === '#/group/new') {
+      currentId = null;
+      show('groupnew');
+      renderGroupNew();
+      return;
+    }
+    if ((match = hash.match(/^#\/group\/([^/]+)$/))) {
+      currentId = null;
+      show('groupinfo');
+      renderGroupInfo(decodeURIComponent(match[1]));
+      return;
+    }
     if ((match = hash.match(/^#\/detail\/([^/]+)$/))) {
       currentId = null;
       show('detail');
@@ -440,6 +479,11 @@
     renderList();
     renderStatus();
     renderCalls();
+
+    var profilePhone = document.getElementById('profile-phone');
+    if (profilePhone) {
+      profilePhone.textContent = (state.session && state.session.phone) || '+20 122 901 0082';
+    }
 
     var splashSub = document.querySelector('#desk-splash .splash-sub');
     if (splashSub) {
@@ -491,10 +535,11 @@
     var html = '';
 
     if (key === 'account') {
+      var myPhone = (state.session && state.session.phone) || '+20 122 901 0082';
       html = '<div class="list-section"><div class="rows">' +
-        rowHtml('الاسم', 'يوسف شنوده') +
-        rowHtml('الرقم', '<span dir="ltr">+20 122 901 0082</span>') +
-        rowHtml('الاسم المعروض', 'يوسف شنوده') +
+        rowHtml('الاسم', ME) +
+        rowHtml('الرقم', '<span dir="ltr">' + myPhone + '</span>') +
+        rowHtml('الاسم المعروض', ME) +
         '</div></div>' +
         '<div class="detail-note">تعديل بيانات الحساب هيتضاف لما الحسابات تتوصل.</div>';
 
@@ -610,6 +655,7 @@
       toast('تم المسح');
       window.location.hash = '#/chats';
       renderList();
+      showAuth();
       return;
     }
   });
@@ -1025,6 +1071,300 @@
     if (e.key === 'Escape' && !viewer.hidden) closeViewer();
   });
 
+  /* ================= login ================= */
+
+  var auth = document.getElementById('auth');
+  var authPhoneStep = document.getElementById('auth-phone-step');
+  var authCodeStep = document.getElementById('auth-code-step');
+  var authCc = document.getElementById('auth-cc');
+  var authPhone = document.getElementById('auth-phone');
+  var authErr = document.getElementById('auth-err');
+  var codeErr = document.getElementById('code-err');
+  var codeBoxes = Array.prototype.slice.call(document.querySelectorAll('.code-box'));
+  var demoCodeEl = document.getElementById('demo-code');
+  var authPhoneShown = document.getElementById('auth-phone-shown');
+  var resendBtn = document.getElementById('auth-resend');
+
+  var pendingCode = '';
+  var pendingPhone = '';
+  var resendTimer = null;
+  var resendLeft = 0;
+
+  function digitsOf(v) { return String(v || '').replace(/\D/g, ''); }
+
+  function esc(v) {
+    return String(v == null ? '' : v).replace(/[&<>"]/g, function (c) {
+      return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c];
+    });
+  }
+
+  var GROUP_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><circle cx="9" cy="9" r="3.2"/><path d="M3.5 19c.6-3 2.8-4.6 5.5-4.6s4.9 1.6 5.5 4.6"/><path d="M16 7.2a3 3 0 0 1 0 5.6M17.5 14.7c1.7.6 2.8 2 3.2 4.3"/></svg>';
+
+  function newCode() {
+    pendingCode = String(Math.floor(100000 + Math.random() * 900000));
+    demoCodeEl.textContent = pendingCode;
+  }
+
+  function showAuth() {
+    auth.hidden = false;
+    authPhoneStep.hidden = false;
+    authCodeStep.hidden = true;
+    authErr.hidden = true;
+    codeErr.hidden = true;
+    clearInterval(resendTimer);
+    authPhone.value = '';
+    setTimeout(function () { authPhone.focus(); }, 80);
+  }
+
+  function startResendCountdown() {
+    clearInterval(resendTimer);
+    resendLeft = 30;
+    resendBtn.disabled = true;
+    resendBtn.textContent = 'ابعت الكود تاني (' + resendLeft + ')';
+    resendTimer = setInterval(function () {
+      resendLeft -= 1;
+      if (resendLeft <= 0) {
+        clearInterval(resendTimer);
+        resendBtn.disabled = false;
+        resendBtn.textContent = 'ابعت الكود تاني';
+      } else {
+        resendBtn.textContent = 'ابعت الكود تاني (' + resendLeft + ')';
+      }
+    }, 1000);
+  }
+
+  function goToCodeStep() {
+    var digits = digitsOf(authPhone.value);
+    if (digits.length < 8) {
+      authErr.textContent = 'اكتب رقم موبايل صح';
+      authErr.hidden = false;
+      authPhone.focus();
+      return;
+    }
+    authErr.hidden = true;
+    pendingPhone = authCc.value + ' ' + digits;
+    authPhoneShown.textContent = pendingPhone;
+    newCode();
+    authPhoneStep.hidden = true;
+    authCodeStep.hidden = false;
+    codeErr.hidden = true;
+    codeBoxes.forEach(function (b) { b.value = ''; });
+    setTimeout(function () { codeBoxes[0].focus(); }, 60);
+    startResendCountdown();
+  }
+
+  function codeValue() {
+    return codeBoxes.map(function (b) { return b.value; }).join('');
+  }
+
+  function verifyCode() {
+    var typed = digitsOf(codeValue());
+    if (typed.length < 6) {
+      codeErr.textContent = 'اكتب الست أرقام كلهم';
+      codeErr.hidden = false;
+      return;
+    }
+    if (typed !== pendingCode) {
+      codeErr.textContent = 'الكود غلط، جرب تاني';
+      codeErr.hidden = false;
+      codeBoxes.forEach(function (b) { b.value = ''; });
+      codeBoxes[0].focus();
+      return;
+    }
+    state.session = { phone: pendingPhone, at: Date.now() };
+    save();
+    clearInterval(resendTimer);
+    auth.hidden = true;
+    toast('أهلاً بيك');
+    route();
+  }
+
+  codeBoxes.forEach(function (box, i) {
+    box.addEventListener('input', function () {
+      box.value = digitsOf(box.value).slice(-1);
+      codeErr.hidden = true;
+      if (box.value && i < codeBoxes.length - 1) codeBoxes[i + 1].focus();
+      if (digitsOf(codeValue()).length === 6) verifyCode();
+    });
+    box.addEventListener('keydown', function (e) {
+      if (e.key === 'Backspace' && !box.value && i > 0) {
+        e.preventDefault();
+        codeBoxes[i - 1].value = '';
+        codeBoxes[i - 1].focus();
+      }
+      if (e.key === 'ArrowLeft' && i < codeBoxes.length - 1) codeBoxes[i + 1].focus();
+      if (e.key === 'ArrowRight' && i > 0) codeBoxes[i - 1].focus();
+    });
+    box.addEventListener('paste', function (e) {
+      var text = ((e.clipboardData || window.clipboardData) || {}).getData ? (e.clipboardData || window.clipboardData).getData('text') : '';
+      var d = digitsOf(text).slice(0, 6);
+      if (!d) return;
+      e.preventDefault();
+      codeBoxes.forEach(function (b, j) { b.value = d[j] || ''; });
+      if (d.length === 6) verifyCode();
+      else codeBoxes[Math.min(d.length, 5)].focus();
+    });
+  });
+
+  document.getElementById('auth-send').addEventListener('click', goToCodeStep);
+  authPhone.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { e.preventDefault(); goToCodeStep(); }
+  });
+  document.getElementById('auth-verify').addEventListener('click', verifyCode);
+  document.getElementById('auth-resend').addEventListener('click', function () {
+    newCode();
+    codeErr.hidden = true;
+    codeBoxes.forEach(function (b) { b.value = ''; });
+    codeBoxes[0].focus();
+    startResendCountdown();
+    toast('الكود اتجدد');
+  });
+  document.getElementById('auth-back').addEventListener('click', function () {
+    clearInterval(resendTimer);
+    authCodeStep.hidden = true;
+    authPhoneStep.hidden = false;
+    setTimeout(function () { authPhone.focus(); }, 60);
+  });
+  document.getElementById('auth-edit').addEventListener('click', function () {
+    clearInterval(resendTimer);
+    authCodeStep.hidden = true;
+    authPhoneStep.hidden = false;
+    setTimeout(function () { authPhone.focus(); }, 60);
+  });
+
+  /* ================= groups ================= */
+
+  var groupNameEl = document.getElementById('group-name');
+  var groupMembersEl = document.getElementById('group-members');
+  var groupAddName = document.getElementById('group-add-name');
+  var groupSelected = {};
+  var groupExtra = [];
+
+  function groupCandidates() {
+    var names = [];
+    state.conversations.forEach(function (c) {
+      if (c.isGroup || c.id === ASSISTANT_ID) return;
+      if (names.indexOf(c.name) === -1) names.push(c.name);
+    });
+    groupExtra.forEach(function (n) { if (names.indexOf(n) === -1) names.push(n); });
+    return names;
+  }
+
+  function paintGroupMembers() {
+    groupMembersEl.innerHTML = '';
+    var names = groupCandidates();
+    if (!names.length) {
+      var empty = document.createElement('div');
+      empty.className = 'status-empty';
+      empty.textContent = 'مفيش أعضاء لسه. ضيف اسم أو رقم من الخانة اللي تحت.';
+      groupMembersEl.appendChild(empty);
+      return;
+    }
+    names.forEach(function (name) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'row member-row' + (groupSelected[name] ? ' is-picked' : '');
+      var av = document.createElement('span');
+      av.className = 'avatar avatar-sm';
+      av.textContent = String(name).trim().charAt(0);
+      btn.appendChild(av);
+      var txt = document.createElement('span');
+      txt.className = 'row-txt';
+      var title = document.createElement('span');
+      title.className = 'row-title';
+      title.textContent = name;
+      txt.appendChild(title);
+      btn.appendChild(txt);
+      var tick = document.createElement('span');
+      tick.className = 'member-tick';
+      tick.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7"/></svg>';
+      btn.appendChild(tick);
+      btn.addEventListener('click', function () {
+        if (groupSelected[name]) delete groupSelected[name];
+        else groupSelected[name] = true;
+        paintGroupMembers();
+      });
+      groupMembersEl.appendChild(btn);
+    });
+  }
+
+  function renderGroupNew() {
+    groupNameEl.value = '';
+    groupSelected = {};
+    groupExtra = [];
+    groupAddName.value = '';
+    paintGroupMembers();
+  }
+
+  function addGroupMember() {
+    var name = groupAddName.value.trim();
+    if (!name) { groupAddName.focus(); return; }
+    if (groupExtra.indexOf(name) === -1) groupExtra.push(name);
+    groupSelected[name] = true;
+    groupAddName.value = '';
+    paintGroupMembers();
+  }
+
+  function createGroupNow() {
+    var name = groupNameEl.value.trim();
+    var members = Object.keys(groupSelected);
+    if (!name) { groupNameEl.focus(); toast('اكتب اسم الجروب'); return; }
+    if (!members.length) { toast('اختار عضو واحد على الأقل'); return; }
+    var conv = {
+      id: uid(),
+      name: name,
+      isGroup: true,
+      members: members,
+      messages: [],
+      unread: 0,
+      updatedAt: Date.now()
+    };
+    state.conversations.push(conv);
+    save();
+    renderList();
+    window.location.hash = '#/chat/' + conv.id;
+    toast('الجروب اتعمل');
+  }
+
+  function renderGroupInfo(id) {
+    var conv = find(id);
+    var body = document.getElementById('groupinfo-body');
+    var title = document.getElementById('groupinfo-title');
+    if (!conv || !conv.isGroup) {
+      title.textContent = 'الجروب';
+      body.innerHTML = '<div class="detail-note detail-note-top">الجروب مش موجود.</div>';
+      return;
+    }
+    title.textContent = conv.name;
+    var members = conv.members || [];
+    body.innerHTML =
+      '<div class="group-head">' +
+        '<span class="avatar avatar-lg avatar-group">' + GROUP_SVG + '</span>' +
+        '<div class="group-head-name">' + esc(conv.name) + '</div>' +
+        '<div class="group-head-sub">جروب · ' + members.length + ' أعضاء</div>' +
+      '</div>' +
+      '<div class="list-section"><div class="section-label">الأعضاء</div><div class="rows">' +
+        rowHtml(ME + ' (أنت)', 'المنشئ') +
+        members.map(function (m) { return rowHtml(esc(m), 'عضو'); }).join('') +
+      '</div></div>' +
+      '<div class="detail-note">مفيش سيرفر لسه، فالأعضاء دول أسماء محفوظة على الجهاز، والرسايل مش بتوصلهم.</div>';
+  }
+
+  document.getElementById('new-group').addEventListener('click', function () {
+    closeSheet();
+    window.location.hash = '#/group/new';
+  });
+  document.getElementById('group-add').addEventListener('click', addGroupMember);
+  groupAddName.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { e.preventDefault(); addGroupMember(); }
+  });
+  document.getElementById('group-create').addEventListener('click', createGroupNow);
+
+  document.querySelector('#view-thread .thread-id').addEventListener('click', function () {
+    var conv = find(currentId);
+    if (conv && conv.isGroup) window.location.hash = '#/group/' + conv.id;
+  });
+
   /* public hook for a future backend: YoviaChat.receive({name, text}) */
   window.YoviaChat = {
     receive: receive,
@@ -1045,8 +1385,16 @@
       toast('حالة جديدة من ' + (payload.name || 'حد'));
     },
     state: function () { return JSON.parse(JSON.stringify(state)); },
-    reset: function () { state = blank(); save(); renderList(); renderStatus(); renderCalls(); }
+    reset: function () {
+      state = blank();
+      save();
+      renderList();
+      renderStatus();
+      renderCalls();
+      showAuth();
+    }
   };
 
   route();
+  if (!state.session) showAuth();
 })();
