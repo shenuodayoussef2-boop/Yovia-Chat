@@ -1162,7 +1162,10 @@
           ts: Date.parse(row.created_at) || Date.now(),
           mine: row.user_id === myId,
           viewCount: row.view_count === null || row.view_count === undefined ? 0 : Number(row.view_count),
-          reaction: row.my_reaction || ''
+          reaction: row.my_reaction || '',
+          image: row.image_url || null,
+          video: row.video_url || null,
+          duration: row.duration_ms || null
         };
       });
       save();
@@ -1429,6 +1432,62 @@
     send(text);
     composerInput.value = '';
   });
+
+  /* ---------------- status photo and video ---------------- */
+
+  var statusFilePhoto = document.getElementById('status-file-photo');
+  var statusFileVideo = document.getElementById('status-file-video');
+
+  function postStatusMedia(kind, file) {
+    if (!(server.on && window.YoviaApi && YoviaApi.token())) {
+      toast('الحالات بالصور والفيديو بتحتاج تكون متوصل بالحساب');
+      return;
+    }
+    var caption = statusText.value.trim();
+    toast(kind === 'video' ? 'بنرفع الفيديو…' : 'بنرفع الصورة…');
+    YoviaApi.postStatusMedia(kind, file, caption).then(function () {
+      sheetStatus.hidden = true;
+      statusText.value = '';
+      updateCount();
+      toast('الحالة اتنشرت');
+      loadStatuses();
+    }).catch(function (e) {
+      toast((e && e.message) ? e.message : 'مش قادر أنشر الحالة دلوقتي');
+    });
+  }
+
+  if (statusFilePhoto) {
+    document.getElementById('status-add-photo').addEventListener('click', function () { statusFilePhoto.click(); });
+    statusFilePhoto.addEventListener('change', function () {
+      var file = statusFilePhoto.files && statusFilePhoto.files[0];
+      statusFilePhoto.value = '';
+      if (!file) return;
+      if (file.size > 5 * 1024 * 1024) { toast('الصورة أكبر من 5 ميجا'); return; }
+      postStatusMedia('image', file);
+    });
+  }
+
+  if (statusFileVideo) {
+    document.getElementById('status-add-video').addEventListener('click', function () { statusFileVideo.click(); });
+    statusFileVideo.addEventListener('change', function () {
+      var file = statusFileVideo.files && statusFileVideo.files[0];
+      statusFileVideo.value = '';
+      if (!file) return;
+      if (file.size > 25 * 1024 * 1024) { toast('الفيديو أكبر من 25 ميجا'); return; }
+      var url = URL.createObjectURL(file);
+      var probe = document.createElement('video');
+      probe.preload = 'metadata';
+      probe.onloadedmetadata = function () {
+        var seconds = probe.duration;
+        URL.revokeObjectURL(url);
+        if (!isFinite(seconds) || seconds <= 0) { toast('مش قادر أقرا مدة الفيديو ده'); return; }
+        if (seconds > 30.5) { toast('الفيديو أطول من 30 ثانية، اختار حاجة أقصر'); return; }
+        postStatusMedia('video', file);
+      };
+      probe.onerror = function () { URL.revokeObjectURL(url); toast('الملف ده مش فيديو مفهوم، جرب mp4'); };
+      probe.src = url;
+    });
+  }
 
   /* ---------------- stickers ---------------- */
 
@@ -1911,6 +1970,28 @@
     viewerTime.textContent = ago(st.ts);
     viewerAvatar.textContent = viewerIsMine ? 'ي' : (st.name || '؟').trim().charAt(0);
     viewerAvatar.classList.toggle('avatar-gold', viewerIsMine);
+    var oldMedia = viewerBody.querySelector('.viewer-media');
+    if (oldMedia) oldMedia.remove();
+    if (st.video) {
+      var vid = document.createElement('video');
+      vid.className = 'viewer-media';
+      vid.src = st.video;
+      vid.autoplay = true;
+      vid.muted = true;
+      vid.loop = true;
+      vid.playsInline = true;
+      vid.setAttribute('playsinline', '');
+      vid.controls = true;
+      viewerBody.appendChild(vid);
+    } else if (st.image) {
+      var shot = document.createElement('img');
+      shot.className = 'viewer-media';
+      shot.src = st.image;
+      shot.alt = 'صورة الحالة';
+      viewerBody.appendChild(shot);
+    }
+    viewerText.hidden = !st.text;
+
     viewerDel.hidden = !viewerIsMine;
     if (viewerViewsBtn) {
       viewerViewsBtn.hidden = !viewerIsMine;

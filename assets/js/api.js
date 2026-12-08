@@ -117,6 +117,13 @@
 
     statuses: function () { return request('GET', '/api/statuses'); },
     postStatus: function (body) { return request('POST', '/api/statuses', body); },
+    postStatusMedia: function (kind, file, body) {
+      var form = new FormData();
+      form.append('kind', kind);
+      form.append('file', file);
+      if (body) form.append('body', body);
+      return request('POST', '/api/statuses/media', form);
+    },
     deleteStatus: function (id) { return request('DELETE', '/api/statuses/' + id); },
     statusView: function (id) { return request('POST', '/api/statuses/' + id + '/view'); },
     statusViewers: function (id) { return request('GET', '/api/statuses/' + id + '/views'); },

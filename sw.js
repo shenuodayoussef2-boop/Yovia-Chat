@@ -1,6 +1,6 @@
 /* Yovia Chat service worker: offline shell + Web Push notifications. */
 
-var VERSION = 'yovia-chat-v25';
+var VERSION = 'yovia-chat-v26';
 var SHELL = [
   './',
   './index.html',

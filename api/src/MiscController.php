@@ -93,9 +93,24 @@ final class MiscController
     public static function statuses(): never
     {
         $me = Auth::user();
+
+        // Expired statuses take their files with them, not just the row.
+        Db::asOwner(function (PDO $pdo): void {
+            $st = $pdo->query("select id, image_path, video_path from statuses
+                               where expires_at <= now() and (image_path is not null or video_path is not null)
+                               limit 100");
+            foreach ($st->fetchAll() as $row) {
+                if (!empty($row['image_path'])) { Storage::remove((string) $row['image_path']); }
+                if (!empty($row['video_path'])) { Storage::remove((string) $row['video_path']); }
+                $del = $pdo->prepare('delete from statuses where id = :id');
+                $del->execute([':id' => $row['id']]);
+            }
+        });
+
         $rows = Db::asUser($me['id'], function (PDO $pdo) use ($me): array {
             $st = $pdo->prepare(
                 'select s.id, s.user_id, s.body, s.bg, s.created_at, s.expires_at,
+                        s.image_path, s.video_path, s.media_mime, s.duration_ms,
                         p.display_name, p.avatar_path,
                         case when s.user_id = :me_views then
                           (select count(*) from status_views v where v.status_id = s.id)
@@ -134,6 +149,10 @@ final class MiscController
             // Only the owner ever gets a count, and only their own statuses carry one.
             $row['view_count'] = $row['view_count'] === null ? null : (int) $row['view_count'];
             $row['my_reaction'] = $mine[(string) $row['id']] ?? null;
+            $row['image_url'] = Storage::signedUrl($row['image_path'] ?? null, 3600);
+            $row['video_url'] = Storage::signedUrl($row['video_path'] ?? null, 3600);
+            $row['duration_ms'] = $row['duration_ms'] === null ? null : (int) $row['duration_ms'];
+            unset($row['image_path'], $row['video_path']);
         }
         unset($row);
 
@@ -165,14 +184,135 @@ final class MiscController
     public static function deleteStatus(string $statusId): never
     {
         $me = Auth::user();
-        Db::asUser($me['id'], function (PDO $pdo) use ($statusId): void {
-            $st = $pdo->prepare('delete from statuses where id = :id');
+        $paths = Db::asUser($me['id'], function (PDO $pdo) use ($statusId): ?array {
+            $st = $pdo->prepare('select image_path, video_path from statuses where id = :id');
             $st->execute([':id' => $statusId]);
-            if ($st->rowCount() === 0) {
-                Http::error(404, 'not_found', 'الحالة دي مش موجودة');
+            $row = $st->fetch();
+            if ($row === false) {
+                return null;
             }
+            $del = $pdo->prepare('delete from statuses where id = :id');
+            $del->execute([':id' => $statusId]);
+            return $row;
         });
+
+        if ($paths === null) {
+            Http::error(404, 'not_found', 'الحالة دي مش موجودة');
+        }
+        if (!empty($paths['image_path'])) { Storage::remove((string) $paths['image_path']); }
+        if (!empty($paths['video_path'])) { Storage::remove((string) $paths['video_path']); }
+
         Http::json(['ok' => true]);
+    }
+
+    /** Reads the duration out of an mp4/mov header. Null when it cannot be read. */
+    private static function mp4DurationMs(string $bytes): ?int
+    {
+        $pos = strpos($bytes, 'mvhd');
+        if ($pos === false || strlen($bytes) < $pos + 36) {
+            return null;
+        }
+        $version = ord($bytes[$pos + 4]);
+        if ($version === 1) {
+            $timescale = unpack('N', substr($bytes, $pos + 24, 4))[1] ?? 0;
+            $hi = unpack('N', substr($bytes, $pos + 28, 4))[1] ?? 0;
+            $lo = unpack('N', substr($bytes, $pos + 32, 4))[1] ?? 0;
+            $duration = $hi * 4294967296 + $lo;
+        } else {
+            $timescale = unpack('N', substr($bytes, $pos + 16, 4))[1] ?? 0;
+            $duration = unpack('N', substr($bytes, $pos + 20, 4))[1] ?? 0;
+        }
+        if (!$timescale) {
+            return null;
+        }
+        return (int) round($duration * 1000 / $timescale);
+    }
+
+    /** Posts a status that is a photo or a short video. */
+    public static function postStatusMedia(): never
+    {
+        $me = Auth::user();
+        if (!isset($_FILES['file']) || !is_array($_FILES['file']) || ($_FILES['file']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
+            Http::error(422, 'no_file', 'مفيش ملف مرفوع');
+        }
+        $file = $_FILES['file'];
+        $kind = (string) ($_POST['kind'] ?? '');
+        $caption = trim((string) ($_POST['body'] ?? ''));
+        if (mb_strlen($caption) > 140) {
+            Http::error(422, 'too_long', 'الكلام أطول من 140 حرف');
+        }
+
+        $tmp = (string) $file['tmp_name'];
+        $size = (int) $file['size'];
+        $path = 'statuses/' . $me['id'] . '/' . bin2hex(random_bytes(10));
+        $image = null;
+        $video = null;
+        $mime = '';
+        $duration = null;
+
+        if ($kind === 'image') {
+            if ($size > 5 * 1024 * 1024) {
+                Http::error(422, 'too_big', 'الصورة أكبر من 5 ميجا');
+            }
+            $info = @getimagesize($tmp);
+            if ($info === false) {
+                Http::error(422, 'not_image', 'الملف ده مش صورة');
+            }
+            $mime = (string) ($info['mime'] ?? 'image/jpeg');
+            $ext = match ($mime) {
+                'image/png' => 'png',
+                'image/webp' => 'webp',
+                'image/gif' => 'gif',
+                default => 'jpg',
+            };
+            $path .= '.' . $ext;
+            Storage::put($path, (string) file_get_contents($tmp), $mime);
+            $image = $path;
+        } elseif ($kind === 'video') {
+            if ($size > 25 * 1024 * 1024) {
+                Http::error(422, 'too_big', 'الفيديو أكبر من 25 ميجا');
+            }
+            $mime = (string) ($file['type'] ?? '');
+            if (!in_array($mime, ['video/mp4', 'video/quicktime'], true)) {
+                Http::error(422, 'bad_video', 'الفيديو لازم يكون mp4');
+            }
+            $bytes = (string) file_get_contents($tmp);
+            $duration = self::mp4DurationMs($bytes);
+            if ($duration === null) {
+                Http::error(422, 'bad_video', 'مش قادر أقرا مدة الفيديو ده، جرب ملف mp4 تاني');
+            }
+            if ($duration > 30000) {
+                Http::error(422, 'too_long_video', 'الفيديو أطول من 30 ثانية');
+            }
+            $ext = $mime === 'video/quicktime' ? 'mov' : 'mp4';
+            $path .= '.' . $ext;
+            Storage::put($path, $bytes, $mime);
+            $video = $path;
+        } else {
+            Http::error(422, 'bad_kind', 'نوع الحالة غلط');
+        }
+
+        $row = Db::asUser($me['id'], function (PDO $pdo) use ($me, $caption, $image, $video, $mime, $duration): array {
+            $st = $pdo->prepare(
+                'insert into statuses (user_id, body, bg, image_path, video_path, media_mime, duration_ms)
+                 values (:user, :body, :bg, :image, :video, :mime, :duration)
+                 returning id, user_id, body, bg, created_at, expires_at, image_path, video_path, media_mime, duration_ms'
+            );
+            $st->execute([
+                ':user' => $me['id'],
+                ':body' => $caption,
+                ':bg' => 'ink',
+                ':image' => $image,
+                ':video' => $video,
+                ':mime' => $mime,
+                ':duration' => $duration,
+            ]);
+            return $st->fetch() ?: [];
+        });
+
+        $row['image_url'] = Storage::signedUrl($row['image_path'] ?? null, 3600);
+        $row['video_url'] = Storage::signedUrl($row['video_path'] ?? null, 3600);
+        Http::json(['status' => $row], 201);
     }
 
     /** Records that the signed-in person saw this status. Once per viewer. */

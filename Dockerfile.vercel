@@ -5,7 +5,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends libpq-dev libon
     && a2enmod rewrite headers \
     && rm -rf /var/lib/apt/lists/*
 
-RUN printf 'upload_max_filesize=4M\npost_max_size=5M\n' > /usr/local/etc/php/conf.d/uploads.ini
+RUN printf 'upload_max_filesize=32M\npost_max_size=40M\nmax_execution_time=120\n' > /usr/local/etc/php/conf.d/uploads.ini
 
 COPY . /var/www/html
 COPY api/docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh

@@ -1190,3 +1190,15 @@ body #status-views-sheet { z-index: 55; }
 /* a sticker stands on its own: no bubble behind it */
 .bubble.is-sticker { background: none; padding: 0; }
 .bubble.is-sticker .meta { color: var(--muted); }
+
+/* ---------------- status photo and video ---------------- */
+.status-media-row { display: flex; gap: 8px; flex-wrap: wrap; padding: 12px 0 4px; }
+.viewer-media {
+  max-width: min(92%, 720px);
+  max-height: 68vh;
+  border-radius: 16px;
+  display: block;
+  margin: 0 auto;
+  object-fit: contain;
+}
+.viewer-body { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; }

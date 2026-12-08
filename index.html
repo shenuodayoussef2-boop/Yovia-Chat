@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/yovia.css?v=25">
+<link rel="stylesheet" href="assets/css/yovia.css?v=26">
 </head>
 <body>
 
@@ -473,6 +473,12 @@
             <button type="button" class="sw sw-slate" data-bg="slate" aria-label="خلفية رمادية"></button>
             <button type="button" class="sw sw-ink" data-bg="ink" aria-label="خلفية داكنة"></button>
           </div>
+          <div class="status-media-row">
+            <button type="button" class="sticker-add" id="status-add-photo">صورة من جهازك</button>
+            <button type="button" class="sticker-add" id="status-add-video">فيديو حتى 30 ثانية</button>
+          </div>
+          <input type="file" id="status-file-photo" accept="image/*" hidden>
+          <input type="file" id="status-file-video" accept="video/mp4,video/quicktime" hidden>
           <button class="btn btn-block" type="button" id="status-post">انشر الحالة</button>
           <div class="sheet-note">الحالة بتختفي بعد 24 ساعة، وبتتخزن على الجهاز ده بس.</div>
         </div>
@@ -694,9 +700,9 @@
 </div>
 
 <script>window.YOVIA_API_URL = window.location.origin;</script>
-<script src="assets/js/push.js?v=25"></script>
-<script src="assets/js/qrcode.js?v=25"></script>
-    <script src="assets/js/api.js?v=25"></script>
-<script src="assets/js/app.js?v=25"></script>
+<script src="assets/js/push.js?v=26"></script>
+<script src="assets/js/qrcode.js?v=26"></script>
+    <script src="assets/js/api.js?v=26"></script>
+<script src="assets/js/app.js?v=26"></script>
 </body>
 </html>
