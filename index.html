@@ -18,7 +18,7 @@
   <div class="screen">
 
     <div class="statusbar">
-      <span>6:42</span>
+      <span id="clock">6:42</span>
       <span class="sb-right" aria-hidden="true">
         <svg viewBox="0 0 18 12" width="18" height="12" fill="none"><rect x="0.5" y="2.5" width="14" height="7" rx="2" stroke="currentColor" opacity=".55"/><rect x="2" y="4" width="9" height="4" rx="1" fill="currentColor"/><path d="M16 4.5v3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" opacity=".55"/></svg>
         <svg viewBox="0 0 16 12" width="16" height="12" fill="none"><path d="M1 4.2a10 10 0 0 1 14 0" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" opacity=".55"/><path d="M4 7a6 6 0 0 1 8 0" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" opacity=".75"/><circle cx="8" cy="10" r="1.2" fill="currentColor"/></svg>
@@ -33,13 +33,13 @@
           <span class="brand-name">يوفيا</span>
         </a>
         <nav class="topbar-actions">
-          <button class="icon-btn" type="button" aria-label="مكالمة">
+          <button class="icon-btn" type="button" aria-label="مكالمة" data-toast="المكالمات لسه مش متوصلة">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.6 3.5 9 3l1.7 4-2 1.4a12 12 0 0 0 5.9 5.9l1.4-2 4 1.7-.5 2.4a2 2 0 0 1-2.2 1.6C10.6 19.4 4.6 13.4 4 5.7a2 2 0 0 1 1.6-2.2Z"/></svg>
           </button>
-          <button class="icon-btn" type="button" aria-label="فيديو">
+          <button class="icon-btn" type="button" aria-label="فيديو" data-toast="مكالمات الفيديو لسه مش متوصلة">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="12" height="12" rx="3"/><path d="M15 11l5-3v8l-5-3"/></svg>
           </button>
-          <button class="icon-btn" type="button" aria-label="المزيد">
+          <button class="icon-btn" type="button" aria-label="المزيد" id="chats-more">
             <svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="12" cy="19" r="1.7"/></svg>
           </button>
         </nav>
@@ -48,116 +48,21 @@
       <div class="searchrow">
         <div class="searchbar">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
-          <span>ابحث أو ابدأ محادثة جديدة</span>
+          <input id="search" type="text" placeholder="ابحث أو ابدأ محادثة جديدة" aria-label="ابحث أو ابدأ محادثة جديدة">
         </div>
-        <button class="icon-btn plus" type="button" aria-label="محادثة جديدة">
+        <button class="icon-btn plus" type="button" aria-label="محادثة جديدة" id="new-chat">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
         </button>
       </div>
 
-      <ul class="chat-list">
-        <li class="chat-row is-pinned" data-open="yovia">
-          <span class="avatar avatar-md avatar-mark"><img src="assets/img/logo.svg" alt=""></span>
-          <div class="chat-main">
-            <div class="chat-top">
-              <div class="chat-name">
-                <svg class="pin-ico" viewBox="0 0 24 24" fill="currentColor"><path d="M14.5 2.5 21.5 9.5l-2 2-1.4-.5-3.6 3.6.6 3.4-1.6 1.6-4-4L4 20.9 3.1 20l5.3-5.4-4-4L6 9l3.4.6 3.6-3.6-.5-1.4 2-2.1Z"/></svg>
-                <span>يوفيا</span>
-              </div>
-              
-            </div>
-            <div class="chat-last">جهزت لك ملف المقايسة <svg class="tick-done" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m4 12.5 5 5L20 6.5"/></svg></div>
-          </div>
-          <div class="chat-end"><span class="chat-time">6:42</span><span class="badge">2</span></div>
-        </li>
+      <ul class="chat-list" id="chat-list"></ul>
 
-        <li class="chat-row" data-open="mariam">
-          <span class="avatar avatar-md">م</span>
-          <div class="chat-main">
-            <div class="chat-top">
-              <div class="chat-name"><span>مريم شنوده</span></div>
-              
-            </div>
-            <div class="chat-last">هرجع البيت امتى؟</div>
-          </div>
-          <div class="chat-end"><span class="chat-time">6:31</span></div>
-        </li>
-
-        <li class="chat-row" data-open="ahmed">
-          <span class="avatar avatar-md avatar-gold">أ</span>
-          <div class="chat-main">
-            <div class="chat-top">
-              <div class="chat-name"><span>أحمد - المقاول</span></div>
-              
-            </div>
-            <div class="chat-last">رسالة صوتية (0:42)</div>
-          </div>
-          <div class="chat-end"><span class="chat-time">5:58</span><span class="badge">1</span></div>
-        </li>
-
-        <li class="chat-row" data-open="work">
-          <span class="avatar avatar-md">ش</span>
-          <div class="chat-main">
-            <div class="chat-top">
-              <div class="chat-name"><span>شلة الشغل</span></div>
-              
-            </div>
-            <div class="chat-last">يوسف: العرض النهائي جاهز</div>
-          </div>
-          <div class="chat-end"><span class="chat-time">4:12</span></div>
-        </li>
-
-        <li class="chat-row" data-open="baba">
-          <span class="avatar avatar-md">ب</span>
-          <div class="chat-main">
-            <div class="chat-top">
-              <div class="chat-name"><span>بابا</span></div>
-              
-            </div>
-            <div class="chat-last">تمام يا حبيبي، بالتوفيق</div>
-          </div>
-          <div class="chat-end"><span class="chat-time">أمس</span></div>
-        </li>
-
-        <li class="chat-row" data-open="school">
-          <span class="avatar avatar-md">م</span>
-          <div class="chat-main">
-            <div class="chat-top">
-              <div class="chat-name"><span>م إعدادي</span></div>
-              
-            </div>
-            <div class="chat-last">مستر أحمد: الامتحان يوم الأحد</div>
-          </div>
-          <div class="chat-end"><span class="chat-time">أمس</span></div>
-        </li>
-
-        <li class="chat-row" data-open="karim">
-          <span class="avatar avatar-md">ك</span>
-          <div class="chat-main">
-            <div class="chat-top">
-              <div class="chat-name"><span>كريم</span></div>
-              
-            </div>
-            <div class="chat-last">ابعتلي اللينك تاني</div>
-          </div>
-          <div class="chat-end"><span class="chat-time">22/11</span></div>
-        </li>
-      </ul>
-
-      <nav class="tabbar">
-        <a class="tab is-active" href="#/chats">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M21 11.5a8.5 8.5 0 0 1-12.3 7.6L3.5 20.5l1.4-5.2A8.5 8.5 0 1 1 21 11.5Z"/></svg>
-          <span>المحادثات</span>
-        </a>
-        <a class="tab" href="#/chats">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5" stroke-dasharray="4 3"/><path d="M12 7.5v4.5l3 2"/></svg>
-          <span>الحالات</span>
-        </a>
-        <a class="tab" href="#/chats">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6.6 3.5 9 3l1.7 4-2 1.4a12 12 0 0 0 5.9 5.9l1.4-2 4 1.7-.5 2.4a2 2 0 0 1-2.2 1.6C10.6 19.4 4.6 13.4 4 5.7a2 2 0 0 1 1.6-2.2Z"/></svg>
-          <span>المكالمات</span>
-        </a>
-      </nav>
+      <div class="empty" id="empty-state">
+        <img class="empty-mark" src="assets/img/logo.svg" alt="">
+        <div class="empty-title" id="empty-title">مفيش محادثات لسه</div>
+        <div class="empty-sub" id="empty-sub">أول رسالة توصل أو تبعتها هتظهر هنا</div>
+        <button class="btn" type="button" id="empty-cta">ابدأ محادثة</button>
+      </div>
     </section>
 
     <!-- ================= thread ================= -->
@@ -167,116 +72,60 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg>
         </button>
         <div class="thread-id">
-          <span class="avatar avatar-xs avatar-mark"><img src="assets/img/logo.svg" alt=""></span>
+          <span class="avatar avatar-xs" id="thread-avatar"></span>
           <div>
-            <div class="thread-name">يوفيا</div>
-            <div class="thread-status">متصل دلوقتي</div>
+            <div class="thread-name" id="thread-name">يوفيا</div>
+            <div class="thread-status" id="thread-status">متصل دلوقتي</div>
           </div>
         </div>
         <div class="thread-actions">
-          <button class="icon-btn" type="button" aria-label="فيديو">
+          <button class="icon-btn" type="button" aria-label="فيديو" data-toast="مكالمات الفيديو لسه مش متوصلة">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="12" height="12" rx="3"/><path d="M15 11l5-3v8l-5-3"/></svg>
           </button>
-          <button class="icon-btn" type="button" aria-label="مكالمة">
+          <button class="icon-btn" type="button" aria-label="مكالمة" data-toast="المكالمات لسه مش متوصلة">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.6 3.5 9 3l1.7 4-2 1.4a12 12 0 0 0 5.9 5.9l1.4-2 4 1.7-.5 2.4a2 2 0 0 1-2.2 1.6C10.6 19.4 4.6 13.4 4 5.7a2 2 0 0 1 1.6-2.2Z"/></svg>
           </button>
-          <button class="icon-btn" type="button" aria-label="المزيد">
+          <button class="icon-btn" type="button" aria-label="المزيد" id="thread-more">
             <svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="12" cy="19" r="1.7"/></svg>
           </button>
         </div>
       </header>
 
-      <div class="thread" id="thread">
-        <span class="day">أمس</span>
-
-        <div class="bubble out">
-          فاضل بند الكهرباء في المقايسة، خليه ١٢ ألف
-          <span class="meta">11:20
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m2 12.5 4 4 8-8"/><path d="m10 16.5 2 2 9-9"/></svg>
-          </span>
-        </div>
-
-        <div class="bubble in">
-          تمام، عدّلته. الإجمالي بقى ٤٨ ألف جنيه
-          <span class="meta">11:21</span>
-        </div>
-
-        <span class="day">اليوم</span>
-
-        <div class="bubble in">
-          صباح الخير يا يوسف، نبدأ بند الكهرباء؟
-          <span class="meta">6:38</span>
-        </div>
-
-        <div class="bubble out">
-          جهزت ملف المقايسة النهائي
-          <span class="meta">6:39
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m2 12.5 4 4 8-8"/><path d="m10 16.5 2 2 9-9"/></svg>
-          </span>
-        </div>
-
-        <div class="bubble in">
-          <div class="file-card">
-            <span class="file-ico">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z"/><path d="M14 3v5h5"/></svg>
-            </span>
-            <span>
-              <span class="file-name"><bdi>مقايسة-معيار.pdf</bdi></span>
-              <span class="file-sub"><bdi>2.4 MB</bdi> · PDF</span>
-            </span>
-          </div>
-          <span class="file-note">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m4 12.5 5 5L20 6.5"/></svg>
-            اتعمل ووافقته على درايف كمان
-          </span>
-          <span class="meta">6:40</span>
-        </div>
-
-        <div class="bubble in">
-          <div class="voice">
-            <span class="play">
-              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5 18.5 12 8 18.5Z"/></svg>
-            </span>
-            <span class="wave" aria-hidden="true">
-              <i style="height:6px"></i><i style="height:12px"></i><i style="height:18px"></i><i style="height:9px"></i><i style="height:15px"></i><i style="height:20px"></i><i style="height:11px"></i><i style="height:16px"></i><i style="height:7px"></i><i style="height:14px"></i><i style="height:19px"></i><i style="height:10px"></i><i style="height:6px"></i><i style="height:13px"></i>
-            </span>
-            <span class="voice-len">0:12</span>
-          </div>
-          <span class="meta">6:41</span>
-        </div>
-
-        <div class="bubble out">
-          تمام. الملخص ٤ بنود والإجمالي ٤٨ ألف
-          <span class="meta">6:42
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m2 12.5 4 4 8-8"/><path d="m10 16.5 2 2 9-9"/></svg>
-          </span>
-        </div>
-
-        <div class="bubble out">
-          ابعته للعميل على الإيميل
-          <span class="meta">6:43
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m2 12.5 4 4 8-8"/><path d="m10 16.5 2 2 9-9"/></svg>
-          </span>
-        </div>
-
-        <div class="bubble in">
-          تم الإرسال، والنسخة PDF في الشات
-          <span class="meta">6:43</span>
-        </div>
-      </div>
+      <div class="thread" id="thread"></div>
 
       <form class="composer" id="composer" autocomplete="off">
-        <button class="icon-btn" type="button" aria-label="إرفاق ملف">
+        <button class="icon-btn" type="button" aria-label="إرفاق ملف" data-toast="إرسال الملفات لسه مش متوصل">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11.5 12.3 19.2a4.6 4.6 0 0 1-6.5-6.5l8-8a3.1 3.1 0 0 1 4.4 4.4l-8 8a1.6 1.6 0 0 1-2.2-2.2l7.3-7.3"/></svg>
         </button>
         <input class="composer-input" id="composer-input" type="text" placeholder="اكتب رسالة" aria-label="اكتب رسالة">
-        <button class="icon-btn" type="button" aria-label="رسالة صوتية">
+        <button class="icon-btn" type="button" aria-label="رسالة صوتية" data-toast="الرسايل الصوتية لسه مش متوصلة">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg>
         </button>
         <button class="send-btn" type="submit" aria-label="إرسال">
           <svg viewBox="0 0 24 24" fill="currentColor"><path d="M3.4 20.4 21 12 3.4 3.6 3.4 10l12 2-12 2z"/></svg>
         </button>
       </form>
+    </section>
+
+    <!-- ================= status / calls ================= -->
+    <section class="view" id="view-status" hidden>
+      <header class="topbar">
+        <div class="brand"><span class="brand-name">الحالات</span></div>
+      </header>
+      <div class="empty">
+        <div class="empty-title">مفيش حالات</div>
+        <div class="empty-sub">الحالات هتظهر هنا لما تتبني</div>
+      </div>
+    </section>
+
+    <section class="view" id="view-calls" hidden>
+      <header class="topbar">
+        <div class="brand"><span class="brand-name">المكالمات</span></div>
+      </header>
+      <div class="empty">
+        <div class="empty-title">مفيش مكالمات</div>
+        <div class="empty-sub">سجل المكالمات هيتضاف هنا لما المكالمات تتوصل</div>
+      </div>
     </section>
 
     <!-- ================= account ================= -->
@@ -286,7 +135,7 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg>
         </button>
         <span class="sheet-title">الإعدادات</span>
-        <button class="icon-btn" type="button" aria-label="رمز QR">
+        <button class="icon-btn" type="button" aria-label="رمز QR" data-toast="رمز QR لسه مش متوصل">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3.5" y="3.5" width="6" height="6" rx="1.4"/><rect x="14.5" y="3.5" width="6" height="6" rx="1.4"/><rect x="3.5" y="14.5" width="6" height="6" rx="1.4"/><path d="M14.5 14.5h2.5v2.5h-2.5zM20.5 14.5v6h-6" stroke-linecap="round"/></svg>
         </button>
       </header>
@@ -295,7 +144,7 @@
         <div class="profile">
           <div class="profile-avatar">
             <span class="avatar">ي</span>
-            <span class="cam-badge">
+            <span class="cam-badge" data-toast="تغيير الصورة هيتضاف قريب">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8.5h3l1.4-2h7.2l1.4 2h3v10H4z"/><circle cx="12" cy="13" r="3"/></svg>
             </span>
           </div>
@@ -306,27 +155,27 @@
         <div class="list-section">
           <div class="section-label">الحساب</div>
           <div class="rows">
-            <a class="row" href="#/account">
+            <a class="row" href="#/detail/account">
               <span class="row-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M12 3 5 6v5.5c0 4.2 2.9 7.6 7 9 4.1-1.4 7-4.8 7-9V6l-7-3Z"/></svg></span>
               <span class="row-txt"><span class="row-title">الحساب</span></span>
               <span class="row-end"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg></span>
             </a>
-            <a class="row" href="#/account">
+            <a class="row" href="#/detail/privacy">
               <span class="row-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><rect x="4.5" y="10" width="15" height="10" rx="2.5"/><path d="M8 10V7.5a4 4 0 0 1 8 0V10"/></svg></span>
               <span class="row-txt"><span class="row-title">الخصوصية</span></span>
               <span class="row-end"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg></span>
             </a>
-            <a class="row" href="#/account">
+            <a class="row" href="#/detail/notifications">
               <span class="row-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M6 9.5a6 6 0 0 1 12 0c0 4 1.5 5.5 1.5 5.5h-15S6 13.5 6 9.5Z"/><path d="M10 18.5a2 2 0 0 0 4 0"/></svg></span>
               <span class="row-txt"><span class="row-title">الإشعارات</span></span>
               <span class="row-end"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg></span>
             </a>
-            <a class="row" href="#/account">
+            <a class="row" href="#/detail/storage">
               <span class="row-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><ellipse cx="12" cy="6" rx="7" ry="2.6"/><path d="M5 6v6c0 1.4 3.1 2.6 7 2.6s7-1.2 7-2.6V6" stroke-linecap="round"/><path d="M5 12v6c0 1.4 3.1 2.6 7 2.6s7-1.2 7-2.6v-6" stroke-linecap="round"/></svg></span>
               <span class="row-txt"><span class="row-title">التخزين والبيانات</span></span>
               <span class="row-end"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg></span>
             </a>
-            <a class="row" href="#/account">
+            <a class="row" href="#/detail/devices">
               <span class="row-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><rect x="3.5" y="5" width="12" height="9" rx="1.8"/><rect x="15.5" y="9" width="5" height="10" rx="1.6"/></svg></span>
               <span class="row-txt"><span class="row-title">الأجهزة المرتبطة</span></span>
               <span class="row-end"><span class="count">1</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg></span>
@@ -337,7 +186,7 @@
         <div class="list-section">
           <div class="section-label">يوفيا</div>
           <div class="rows">
-            <a class="row" href="#/account">
+            <a class="row" href="#/detail/ai">
               <span class="row-ico row-ico-gold"><img src="assets/img/logo.svg" alt=""></span>
               <span class="row-txt">
                 <span class="row-title">يوفيا AI</span>
@@ -345,7 +194,7 @@
               </span>
               <span class="row-end"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg></span>
             </a>
-            <a class="row" href="#/account">
+            <a class="row" href="#/detail/plan">
               <span class="row-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M12 3.5 14.2 9l5.8.4-4.4 3.7 1.4 5.6L12 15.6 6.9 18.7l1.4-5.6L4 9.4 9.8 9 12 3.5Z"/></svg></span>
               <span class="row-txt"><span class="row-title">الخطة والجواهر</span></span>
               <span class="row-end"><span class="pill">FREE</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg></span>
@@ -356,12 +205,12 @@
         <div class="list-section">
           <div class="section-label">الدعم</div>
           <div class="rows">
-            <a class="row" href="#/account">
+            <a class="row" href="#/detail/help">
               <span class="row-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.4 2.3c-.7.3-1 .9-1 1.6v.3" stroke-linecap="round"/><circle cx="12" cy="17" r="1" fill="currentColor" stroke="none"/></svg></span>
               <span class="row-txt"><span class="row-title">المساعدة والدعم</span></span>
               <span class="row-end"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg></span>
             </a>
-            <a class="row danger" href="#/chats">
+            <a class="row danger" href="#/detail/logout">
               <span class="row-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h7"/><path d="M17 8.5 20.5 12 17 15.5M20 12H10"/></svg></span>
               <span class="row-txt"><span class="row-title">تسجيل الخروج</span></span>
             </a>
@@ -369,6 +218,74 @@
         </div>
       </div>
     </section>
+
+    <!-- ================= generic detail screen ================= -->
+    <section class="view" id="view-detail" hidden>
+      <header class="sheet-head">
+        <button class="icon-btn" type="button" data-back aria-label="رجوع">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg>
+        </button>
+        <span class="sheet-title" id="detail-title">تفاصيل</span>
+        <span class="sheet-spacer"></span>
+      </header>
+      <div class="account-scroll" id="detail-body"></div>
+    </section>
+
+    <!-- desktop placeholder when no conversation is open -->
+    <div class="desk-splash" id="desk-splash">
+      <img class="splash-mark" src="assets/img/logo.svg" alt="">
+      <div class="splash-title">يوفيا شات</div>
+      <div class="splash-sub">اختار محادثة من القايمة، أو ابدأ واحدة جديدة</div>
+    </div>
+
+    <!-- ================= tab bar ================= -->
+    <nav class="tabbar" id="tabbar">
+      <a class="tab" href="#/chats" data-tab="chats">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M21 11.5a8.5 8.5 0 0 1-12.3 7.6L3.5 20.5l1.4-5.2A8.5 8.5 0 1 1 21 11.5Z"/></svg>
+        <span>المحادثات</span>
+      </a>
+      <a class="tab" href="#/status" data-tab="status">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5" stroke-dasharray="4 3"/><path d="M12 7.5v4.5l3 2"/></svg>
+        <span>الحالات</span>
+      </a>
+      <a class="tab" href="#/calls" data-tab="calls">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6.6 3.5 9 3l1.7 4-2 1.4a12 12 0 0 0 5.9 5.9l1.4-2 4 1.7-.5 2.4a2 2 0 0 1-2.2 1.6C10.6 19.4 4.6 13.4 4 5.7a2 2 0 0 1 1.6-2.2Z"/></svg>
+        <span>المكالمات</span>
+      </a>
+    </nav>
+
+    <!-- ================= new chat sheet ================= -->
+    <div class="sheet" id="sheet" hidden>
+      <div class="sheet-card" role="dialog" aria-label="محادثة جديدة">
+        <div class="sheet-grab"></div>
+        <div class="sheet-head">
+          <button class="icon-btn" type="button" id="sheet-close" aria-label="إغلاق">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+          </button>
+          <span class="sheet-title">محادثة جديدة</span>
+          <span class="sheet-spacer"></span>
+        </div>
+        <div class="sheet-body">
+          <div class="rows">
+            <button class="row" type="button" id="chat-yovia">
+              <span class="row-ico row-ico-gold"><img src="assets/img/logo.svg" alt=""></span>
+              <span class="row-txt">
+                <span class="row-title">يوفيا</span>
+                <span class="row-sub">مساعدك الذكي</span>
+              </span>
+              <span class="row-end"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg></span>
+            </button>
+          </div>
+          <div class="field">
+            <input id="new-name" type="text" placeholder="اسم أو رقم" aria-label="اسم أو رقم">
+            <button class="btn btn-sm" type="button" id="create-chat">ابدأ</button>
+          </div>
+          <div class="sheet-note">اكتب اسم أو رقم، والمحادثة هتتفتح فاضية.</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="toast" id="toast" hidden></div>
 
   </div>
 </div>
