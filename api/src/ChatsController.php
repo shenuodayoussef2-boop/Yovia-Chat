@@ -4,6 +4,27 @@ declare(strict_types=1);
 /** The chat list, opening a direct chat, creating a group, members, read state. */
 final class ChatsController
 {
+    /** Archives or unarchives this chat for me only. */
+    public static function archive(string $conversationId): never
+    {
+        $me = Auth::user();
+        $body = Http::body();
+        $archived = !isset($body['archived']) || (bool) $body['archived'];
+        $changed = Db::asUser($me['id'], function (PDO $pdo) use ($conversationId, $me, $archived): bool {
+            $st = $pdo->prepare('update members set archived_at = case when :a then now() else null end
+                                 where conversation_id = :conv and user_id = :me');
+            $st->execute([
+                ':a' => $archived ? 'true' : 'false',
+                ':conv' => $conversationId, ':me' => $me['id'],
+            ]);
+            return $st->rowCount() > 0;
+        });
+        if (!$changed) {
+            Http::error(404, 'not_found', 'المحادثة دي مش موجودة');
+        }
+        Http::json(['archived' => $archived]);
+    }
+
     /** Mutes or unmutes this chat for me only. */
     public static function mute(string $conversationId): never
     {
@@ -40,7 +61,7 @@ final class ChatsController
         $chats = Db::asUser($me['id'], function (PDO $pdo) use ($me): array {
             $st = $pdo->prepare(
                 "select c.id, c.kind, c.title, c.photo_path, c.updated_at,
-                        me.last_read_at, me.muted, me.muted_until,
+                        me.last_read_at, me.muted, me.muted_until, me.archived_at,
                         case when c.kind = 'direct' then other.display_name else c.title end as display_name,
                         case when c.kind = 'direct' then other.avatar_path else c.photo_path end as display_avatar,
                         case when c.kind = 'direct' then other.id end as other_user_id,
@@ -78,6 +99,7 @@ final class ChatsController
         foreach ($chats as &$chat) {
             $chat['unread'] = (int) $chat['unread'];
             // A mute that has run out no longer counts.
+            $chat['archived'] = !empty($chat['archived_at']);
             $chat['muted'] = (bool) $chat['muted']
                 && (empty($chat['muted_until']) || strtotime((string) $chat['muted_until']) > time());
 
