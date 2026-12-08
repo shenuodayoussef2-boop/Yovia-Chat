@@ -33,6 +33,7 @@ $routes = [
     ['GET',    '#^/api/health$#',                                    'MiscController::health'],
     ['POST',   '#^/api/auth/register$#',                             'AuthController::register'],
     ['POST',   '#^/api/auth/login$#',                                'AuthController::login'],
+    ['POST',   '#^/api/auth/set-password$#',                         'AuthController::setPassword'],
     ['GET',    '#^/api/me$#',                                        'AuthController::me'],
     ['PATCH',  '#^/api/me$#',                                        'AuthController::update'],
     ['GET',    '#^/api/users$#',                                     'MiscController::users'],

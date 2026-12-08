@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/yovia.css">
+<link rel="stylesheet" href="assets/css/yovia.css?v=6">
 </head>
 <body>
 
@@ -60,6 +60,8 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
         </button>
       </div>
+
+      <ul class="people" id="people-list" hidden></ul>
 
       <ul class="chat-list" id="chat-list"></ul>
 
@@ -186,6 +188,7 @@
           </div>
           <div class="profile-name" id="profile-name"></div>
           <div class="profile-phone" id="profile-phone"></div>
+          <button class="profile-username" id="profile-username" type="button" hidden></button>
         </div>
 
         <div class="list-section">
@@ -226,7 +229,7 @@
               <span class="row-ico row-ico-gold"><img src="assets/img/logo.svg" alt=""></span>
               <span class="row-txt">
                 <span class="row-title">يوفيا AI</span>
-                <span class="row-sub">مساعدك الذكي</span>
+                <span class="row-sub">الحساب الرسمي</span>
               </span>
               <span class="row-end"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg></span>
             </a>
@@ -366,10 +369,31 @@
             </button>
           </div>
           <div class="field">
-            <input id="new-name" type="text" placeholder="اسم أو رقم" aria-label="اسم أو رقم">
+            <input id="new-name" type="text" placeholder="اسم المستخدم" aria-label="اسم المستخدم">
             <button class="btn btn-sm" type="button" id="create-chat">ابدأ</button>
           </div>
-          <div class="sheet-note">اكتب اسم أو رقم، والمحادثة هتتفتح فاضية.</div>
+          <div class="sheet-note">اكتب اسم المستخدم وهتلاقي الناس، أو ابدأ جروب جديد.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= username sheet ================= -->
+    <div class="sheet" id="sheet-username" hidden>
+      <div class="sheet-card" role="dialog" aria-label="اسم المستخدم">
+        <div class="sheet-grab"></div>
+        <div class="sheet-head">
+          <button class="icon-btn" type="button" id="username-close" aria-label="إغلاق">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+          </button>
+          <span class="sheet-title">اسم المستخدم</span>
+          <span class="sheet-spacer"></span>
+        </div>
+        <div class="sheet-body">
+          <div class="field">
+            <input id="username-input" type="text" dir="ltr" maxlength="20" autocomplete="off" spellcheck="false" placeholder="username" aria-label="اسم المستخدم">
+            <button class="btn btn-sm" type="button" id="username-save">حفظ</button>
+          </div>
+          <div class="sheet-note">3-20 حرف انجليزي أو رقم أو _ . الناس هتلاقيك بيه.</div>
         </div>
       </div>
     </div>
@@ -460,9 +484,16 @@
             </select>
             <input id="auth-phone" type="tel" inputmode="numeric" autocomplete="tel" placeholder="1234567890" aria-label="رقم الموبايل">
           </div>
+          <div class="auth-field">
+            <input id="auth-password" type="password" autocomplete="current-password" placeholder="الباسورد" aria-label="الباسورد">
+          </div>
+          <div class="auth-field">
+            <input id="auth-username" type="text" dir="ltr" autocomplete="username" spellcheck="false" maxlength="20" placeholder="username (اختياري)" aria-label="اسم المستخدم">
+          </div>
           <div class="auth-err" id="auth-err" hidden></div>
-          <button class="btn btn-block" type="button" id="auth-send">ابعت الكود</button>
-          <div class="auth-note">مفيش رسايل SMS حقيقية لسه، فالكود بيظهر على الشاشة بدل ما يتبعت.</div>
+          <button class="btn btn-block" type="button" id="auth-login">دخول</button>
+          <button class="link link-center" type="button" id="auth-register">حساب جديد</button>
+          <div class="auth-note">رقمك والباسورد بس. الباسورد 8 حروف على الأقل، وبيتخزن مشفّر على السيرفر.</div>
           <button class="link link-center" type="button" id="auth-server-toggle">ربط السيرفر</button>
           <div class="auth-server" id="auth-server" hidden>
             <div class="auth-field">
@@ -477,25 +508,20 @@
           </div>
         </div>
 
-        <div class="auth-step" id="auth-code-step" hidden>
-          <div class="auth-sub">كتب الكود اللي وصلك</div>
+        <div class="auth-step" id="auth-set-step" hidden>
+          <div class="auth-sub">الحساب ده محتاج باسورد</div>
           <div class="auth-phone-line">
-            <span id="auth-phone-shown" dir="ltr"></span>
-            <button class="link" type="button" id="auth-edit">تغيير</button>
+            <span id="auth-set-phone" dir="ltr"></span>
           </div>
-          <div class="code-boxes" id="code-boxes" dir="ltr">
-            <input class="code-box" type="tel" inputmode="numeric" maxlength="1" aria-label="خانة ١">
-            <input class="code-box" type="tel" inputmode="numeric" maxlength="1" aria-label="خانة ٢">
-            <input class="code-box" type="tel" inputmode="numeric" maxlength="1" aria-label="خانة ٣">
-            <input class="code-box" type="tel" inputmode="numeric" maxlength="1" aria-label="خانة ٤">
-            <input class="code-box" type="tel" inputmode="numeric" maxlength="1" aria-label="خانة ٥">
-            <input class="code-box" type="tel" inputmode="numeric" maxlength="1" aria-label="خانة ٦">
+          <div class="auth-field">
+            <input id="auth-set-password" type="password" autocomplete="new-password" placeholder="باسورد جديد" aria-label="باسورد جديد">
           </div>
-          <div class="demo-code">الكود التجريبي: <b id="demo-code">000000</b></div>
-          <div class="auth-err" id="code-err" hidden>الكود غلط، جرب تاني</div>
-          <button class="btn btn-block" type="button" id="auth-verify">تأكيد</button>
-          <button class="link link-center" type="button" id="auth-resend">ابعت الكود تاني</button>
-          <button class="link link-center" type="button" id="auth-back">رجوع</button>
+          <div class="auth-field">
+            <input id="auth-set-password2" type="password" autocomplete="new-password" placeholder="تأكيد الباسورد" aria-label="تأكيد الباسورد">
+          </div>
+          <div class="auth-err" id="auth-set-err" hidden></div>
+          <button class="btn btn-block" type="button" id="auth-set-save">احفظ وادخل</button>
+          <button class="link link-center" type="button" id="auth-set-back">رجوع</button>
         </div>
       </div>
     </div>
@@ -517,8 +543,8 @@
 </div>
 
 <script>window.YOVIA_API_URL = window.location.origin;</script>
-<script src="assets/js/push.js"></script>
-<script src="assets/js/api.js"></script>
-<script src="assets/js/app.js"></script>
+<script src="assets/js/push.js?v=6"></script>
+<script src="assets/js/api.js?v=6"></script>
+<script src="assets/js/app.js?v=6"></script>
 </body>
 </html>

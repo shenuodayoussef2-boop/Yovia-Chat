@@ -231,8 +231,8 @@
         emptyCta.textContent = 'ابدأ محادثة جديدة';
       } else {
         emptyTitle.textContent = 'مفيش محادثات لسه';
-        emptySub.textContent = 'أول رسالة توصل أو تبعتها هتظهر هنا';
-        emptyCta.textContent = 'ابدأ محادثة';
+        emptySub.textContent = 'دوّر على حد باسم المستخدم في الشريط فوق، أو ابدأ محادثة جديدة.';
+        emptyCta.textContent = 'دوّر على حد';
       }
       return;
     }
@@ -383,7 +383,22 @@
       renderThread(conv);
       scrollThread();
       renderList();
-      YoviaApi.send(conv.id, { body: text }).then(function () {
+      YoviaApi.send(conv.id, { body: text }).then(function (res) {
+        var reply = res && res.assistant_message;
+        if (reply && reply.body) {
+          conv.messages.push({
+            id: reply.id || uid(),
+            text: reply.body,
+            dir: 'in',
+            ts: Date.parse(reply.created_at) || Date.now(),
+            sender: ASSISTANT_NAME,
+            image: reply.image_url || null
+          });
+          conv.updatedAt = Date.now();
+          save();
+          if (currentId === conv.id) { renderThread(conv); scrollThread(); }
+          renderList();
+        }
         return loadMessages(conv, true);
       }).catch(function () {
         toast('السيرفر مش راضي يستقبل الرسالة، محفوظة عندك بس');
@@ -534,7 +549,16 @@
       profilePhone.textContent = (state.session && state.session.phone) || '';
       var profileName = document.getElementById('profile-name');
       if (profileName) {
-        profileName.textContent = (state.session && state.session.display_name) || '';
+        profileName.textContent =
+          (server.user && server.user.display_name) ||
+          (state.session && state.session.display_name) ||
+          (state.session && state.session.phone) || '';
+      }
+      var profileUsername = document.getElementById('profile-username');
+      if (profileUsername) {
+        var uname = (server.user && server.user.username) || '';
+        profileUsername.textContent = uname ? '@' + uname : '';
+        profileUsername.hidden = !uname;
       }
     }
 
@@ -703,6 +727,10 @@
     }
 
     if (event.target.closest('#do-logout')) {
+      if (window.YoviaApi) YoviaApi.setToken('');
+      server.on = false;
+      server.user = null;
+      if (server.timer) clearInterval(server.timer);
       state = blank();
       save();
       toast('تم المسح');
@@ -715,6 +743,10 @@
 
   document.getElementById('new-chat').addEventListener('click', openSheet);
   emptyCta.addEventListener('click', function () {
+    if (server.on && !filter.trim()) {
+      searchEl.focus();
+      return;
+    }
     if (filter.trim()) {
       var conv = openOrCreate(filter.trim());
       searchEl.value = '';
@@ -755,6 +787,12 @@
   function createFromInput() {
     var name = newName.value.trim();
     if (!name) { newName.focus(); return; }
+    if (server.on) {
+      closeSheet();
+      searchEl.value = name;
+      searchEl.dispatchEvent(new Event('input'));
+      return;
+    }
     var conv = openOrCreate(name);
     closeSheet();
     window.location.hash = '#/chat/' + conv.id;
@@ -764,10 +802,113 @@
     if (event.key === 'Enter') { event.preventDefault(); createFromInput(); }
   });
 
+  var peopleEl = document.getElementById('people-list');
+  var peopleTimer = null;
+  var peopleSeq = 0;
+
+  function renderPeople(users) {
+    if (!peopleEl) return;
+    peopleEl.innerHTML = '';
+    if (!users || !users.length) { peopleEl.hidden = true; return; }
+    users.forEach(function (u) {
+      var li = document.createElement('li');
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'person';
+      var name = u.display_name || u.username || '';
+      var av = document.createElement('span');
+      av.className = 'person-av';
+      av.textContent = name.charAt(0) || '?';
+      var txt = document.createElement('span');
+      txt.className = 'person-txt';
+      var n = document.createElement('span');
+      n.className = 'person-name';
+      n.textContent = name;
+      var h = document.createElement('span');
+      h.className = 'person-handle';
+      h.textContent = u.username ? '@' + u.username : '';
+      txt.appendChild(n);
+      txt.appendChild(h);
+      btn.appendChild(av);
+      btn.appendChild(txt);
+      btn.addEventListener('click', function () { openPerson(u); });
+      li.appendChild(btn);
+      peopleEl.appendChild(li);
+    });
+    peopleEl.hidden = false;
+  }
+
+  function openPerson(u) {
+    searchEl.value = '';
+    filter = '';
+    renderList();
+    renderPeople([]);
+    if (!server.on) { toast('محتاج تكون متوصل بالسيرفر'); return; }
+    YoviaApi.openDirect(u.id).then(function (res) {
+      return hydrate().then(function () { return res; });
+    }).then(function (res) {
+      window.location.hash = '#/chat/' + res.conversation_id;
+    }).catch(function (err) {
+      toast((err && err.message) || 'مش قادر أفتح المحادثة');
+    });
+  }
+
   searchEl.addEventListener('input', function () {
     filter = searchEl.value;
     renderList();
+    var q = filter.trim();
+    clearTimeout(peopleTimer);
+    peopleSeq++;
+    if (!server.on || q.length < 2) { renderPeople([]); return; }
+    var seq = peopleSeq;
+    peopleTimer = setTimeout(function () {
+      YoviaApi.users(q).then(function (res) {
+        if (seq !== peopleSeq) return;
+        renderPeople((res && res.users) || []);
+      }).catch(function () {});
+    }, 250);
   });
+
+  /* ---- username sheet ---- */
+  var sheetUsername = document.getElementById('sheet-username');
+  var usernameInput = document.getElementById('username-input');
+  var profileUsernameBtn = document.getElementById('profile-username');
+
+  function closeUsernameSheet() { if (sheetUsername) sheetUsername.hidden = true; }
+
+  if (profileUsernameBtn) {
+    profileUsernameBtn.addEventListener('click', function () {
+      if (!server.on || !server.user) { toast('محتاج تكون متوصل بالسيرفر'); return; }
+      usernameInput.value = server.user.username || '';
+      sheetUsername.hidden = false;
+      setTimeout(function () { usernameInput.focus(); usernameInput.select(); }, 60);
+    });
+  }
+  if (sheetUsername) {
+    document.getElementById('username-close').addEventListener('click', closeUsernameSheet);
+    sheetUsername.addEventListener('click', function (e) { if (e.target === sheetUsername) closeUsernameSheet(); });
+    document.getElementById('username-save').addEventListener('click', saveUsername);
+    usernameInput.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); saveUsername(); }
+    });
+  }
+
+  function saveUsername() {
+    var value = usernameInput.value.trim().replace(/^@/, '');
+    if (!/^[A-Za-z0-9_]{3,20}$/.test(value)) {
+      toast('اسم المستخدم لازم 3-20 حرف انجليزي أو رقم أو _');
+      return;
+    }
+    YoviaApi.updateMe({ username: value }).then(function (res) {
+      server.user = (res && res.user) || server.user;
+      save();
+      closeUsernameSheet();
+      route();
+      toast('اسم المستخدم اتغير');
+    }).catch(function (err) {
+      toast((err && err.message) || 'مش قادر أغير الاسم');
+    });
+  }
 
   composer.addEventListener('submit', function (event) {
     event.preventDefault();
@@ -1141,20 +1282,17 @@
 
   var auth = document.getElementById('auth');
   var authPhoneStep = document.getElementById('auth-phone-step');
-  var authCodeStep = document.getElementById('auth-code-step');
+  var authSetStep = document.getElementById('auth-set-step');
   var authCc = document.getElementById('auth-cc');
   var authPhone = document.getElementById('auth-phone');
+  var authPassword = document.getElementById('auth-password');
+  var authUsername = document.getElementById('auth-username');
   var authErr = document.getElementById('auth-err');
-  var codeErr = document.getElementById('code-err');
-  var codeBoxes = Array.prototype.slice.call(document.querySelectorAll('.code-box'));
-  var demoCodeEl = document.getElementById('demo-code');
-  var authPhoneShown = document.getElementById('auth-phone-shown');
-  var resendBtn = document.getElementById('auth-resend');
-
-  var pendingCode = '';
-  var pendingPhone = '';
-  var resendTimer = null;
-  var resendLeft = 0;
+  var setPhoneShown = document.getElementById('auth-set-phone');
+  var setPass = document.getElementById('auth-set-password');
+  var setPass2 = document.getElementById('auth-set-password2');
+  var setErr = document.getElementById('auth-set-err');
+  var pendingSetPhone = '';
 
   function digitsOf(v) { return String(v || '').replace(/\D/g, ''); }
 
@@ -1166,136 +1304,118 @@
 
   var GROUP_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><circle cx="9" cy="9" r="3.2"/><path d="M3.5 19c.6-3 2.8-4.6 5.5-4.6s4.9 1.6 5.5 4.6"/><path d="M16 7.2a3 3 0 0 1 0 5.6M17.5 14.7c1.7.6 2.8 2 3.2 4.3"/></svg>';
 
-  function newCode() {
-    pendingCode = String(Math.floor(100000 + Math.random() * 900000));
-    demoCodeEl.textContent = pendingCode;
-  }
-
   function showAuth() {
     auth.hidden = false;
+    if (authSetStep) authSetStep.hidden = true;
     authPhoneStep.hidden = false;
-    authCodeStep.hidden = true;
     authErr.hidden = true;
-    codeErr.hidden = true;
-    clearInterval(resendTimer);
-    authPhone.value = '';
+    if (setErr) setErr.hidden = true;
     setTimeout(function () { authPhone.focus(); }, 80);
   }
 
-  function startResendCountdown() {
-    clearInterval(resendTimer);
-    resendLeft = 30;
-    resendBtn.disabled = true;
-    resendBtn.textContent = 'ابعت الكود تاني (' + resendLeft + ')';
-    resendTimer = setInterval(function () {
-      resendLeft -= 1;
-      if (resendLeft <= 0) {
-        clearInterval(resendTimer);
-        resendBtn.disabled = false;
-        resendBtn.textContent = 'ابعت الكود تاني';
-      } else {
-        resendBtn.textContent = 'ابعت الكود تاني (' + resendLeft + ')';
-      }
-    }, 1000);
+  function authFail(msg) {
+    authErr.textContent = msg;
+    authErr.hidden = false;
   }
 
-  function goToCodeStep() {
+  function fullPhone() {
     var digits = digitsOf(authPhone.value);
-    if (digits.length < 8) {
-      authErr.textContent = 'اكتب رقم موبايل صح';
-      authErr.hidden = false;
-      authPhone.focus();
-      return;
-    }
-    authErr.hidden = true;
-    pendingPhone = authCc.value + ' ' + digits;
-    authPhoneShown.textContent = pendingPhone;
-    newCode();
-    authPhoneStep.hidden = true;
-    authCodeStep.hidden = false;
-    codeErr.hidden = true;
-    codeBoxes.forEach(function (b) { b.value = ''; });
-    setTimeout(function () { codeBoxes[0].focus(); }, 60);
-    startResendCountdown();
+    if (digits.length < 8) { authFail('اكتب رقم موبايل صح'); authPhone.focus(); return null; }
+    return '+' + digitsOf(authCc.value) + digits;
   }
 
-  function codeValue() {
-    return codeBoxes.map(function (b) { return b.value; }).join('');
-  }
-
-  function verifyCode() {
-    var typed = digitsOf(codeValue());
-    if (typed.length < 6) {
-      codeErr.textContent = 'اكتب الست أرقام كلهم';
-      codeErr.hidden = false;
-      return;
-    }
-    if (typed !== pendingCode) {
-      codeErr.textContent = 'الكود غلط، جرب تاني';
-      codeErr.hidden = false;
-      codeBoxes.forEach(function (b) { b.value = ''; });
-      codeBoxes[0].focus();
-      return;
-    }
-    state.session = { phone: pendingPhone, at: Date.now() };
+  function afterLogin(res) {
+    YoviaApi.setToken(res.token);
+    server.user = res.user;
+    state.session = { phone: (res.user && res.user.phone) || authPhone.value, at: Date.now(), server: true };
     save();
-    clearInterval(resendTimer);
     auth.hidden = true;
-    toast('أهلاً بيك');
-    route();
+    authPassword.value = '';
+    if (setPass) setPass.value = '';
+    if (setPass2) setPass2.value = '';
+    return hydrate().then(function () {
+      server.on = true;
+      startServerPoll();
+      if (window.YoviaPush) window.YoviaPush.enable({ token: YoviaApi.token(), base: YoviaApi.base(), quiet: true });
+      route();
+      toast('أهلاً بيك');
+    });
   }
 
-  codeBoxes.forEach(function (box, i) {
-    box.addEventListener('input', function () {
-      box.value = digitsOf(box.value).slice(-1);
-      codeErr.hidden = true;
-      if (box.value && i < codeBoxes.length - 1) codeBoxes[i + 1].focus();
-      if (digitsOf(codeValue()).length === 6) verifyCode();
+  function doLogin() {
+    if (!apiReady() || !YoviaApi.configured()) { authFail('السيرفر مش متوصل'); return; }
+    var phone = fullPhone();
+    if (!phone) return;
+    var pass = authPassword.value;
+    if (pass.length < 8) { authFail('الباسورد لازم 8 حروف على الأقل'); authPassword.focus(); return; }
+    authErr.hidden = true;
+    YoviaApi.login({ phone: phone, password: pass }).then(afterLogin).catch(function (err) {
+      if (err && err.code === 'no_password') { openSetPassword(phone); return; }
+      if (err && err.status === 401) { authFail('الرقم أو الباسورد غلط'); authPassword.select(); return; }
+      authFail((err && err.message) || 'مش قادر أسجل دخول');
     });
-    box.addEventListener('keydown', function (e) {
-      if (e.key === 'Backspace' && !box.value && i > 0) {
-        e.preventDefault();
-        codeBoxes[i - 1].value = '';
-        codeBoxes[i - 1].focus();
-      }
-      if (e.key === 'ArrowLeft' && i < codeBoxes.length - 1) codeBoxes[i + 1].focus();
-      if (e.key === 'ArrowRight' && i > 0) codeBoxes[i - 1].focus();
-    });
-    box.addEventListener('paste', function (e) {
-      var text = ((e.clipboardData || window.clipboardData) || {}).getData ? (e.clipboardData || window.clipboardData).getData('text') : '';
-      var d = digitsOf(text).slice(0, 6);
-      if (!d) return;
-      e.preventDefault();
-      codeBoxes.forEach(function (b, j) { b.value = d[j] || ''; });
-      if (d.length === 6) verifyCode();
-      else codeBoxes[Math.min(d.length, 5)].focus();
-    });
-  });
+  }
 
-  document.getElementById('auth-send').addEventListener('click', goToCodeStep);
-  authPhone.addEventListener('keydown', function (e) {
-    if (e.key === 'Enter') { e.preventDefault(); goToCodeStep(); }
+  function doRegister() {
+    if (!apiReady() || !YoviaApi.configured()) { authFail('السيرفر مش متوصل'); return; }
+    var phone = fullPhone();
+    if (!phone) return;
+    var pass = authPassword.value;
+    if (pass.length < 8) { authFail('الباسورد لازم 8 حروف على الأقل'); authPassword.focus(); return; }
+    authErr.hidden = true;
+    var body = { phone: phone, password: pass, display_name: phone };
+    var uname = authUsername ? authUsername.value.trim().replace(/^@/, '') : '';
+    if (uname) body.username = uname;
+    YoviaApi.register(body).then(afterLogin).catch(function (err) {
+      if (err && err.code === 'username_taken') { authFail('اسم المستخدم ده محجوز، جرب غيره'); if (authUsername) authUsername.focus(); return; }
+      if (err && err.code === 'phone_taken') { authFail('الرقم ده متسجل قبل كده، سجل دخول بالباسورد'); return; }
+      authFail((err && err.message) || 'مش قادر أعمل الحساب');
+    });
+  }
+
+  function openSetPassword(phone) {
+    pendingSetPhone = phone;
+    authPhoneStep.hidden = true;
+    authSetStep.hidden = false;
+    if (setPhoneShown) setPhoneShown.textContent = phone;
+    setErr.hidden = true;
+    setPass.value = '';
+    setPass2.value = '';
+    setTimeout(function () { setPass.focus(); }, 60);
+  }
+
+  function submitSetPassword() {
+    var p1 = setPass.value;
+    var p2 = setPass2.value;
+    if (p1.length < 8) { setErr.textContent = 'الباسورد لازم 8 حروف على الأقل'; setErr.hidden = false; return; }
+    if (p1 !== p2) { setErr.textContent = 'الباسوردين مش زي بعض'; setErr.hidden = false; return; }
+    setErr.hidden = true;
+    YoviaApi.setPassword({ phone: pendingSetPhone, password: p1 }).then(afterLogin).catch(function (err) {
+      if (err && err.code === 'has_password') {
+        setErr.textContent = 'الحساب ده فيه باسورد بالفعل، ارجع وسجل دخول بيه';
+        setErr.hidden = false;
+        return;
+      }
+      setErr.textContent = (err && err.message) || 'مش قادر أحفظ الباسورد';
+      setErr.hidden = false;
+    });
+  }
+
+  document.getElementById('auth-login').addEventListener('click', doLogin);
+  document.getElementById('auth-register').addEventListener('click', doRegister);
+  document.getElementById('auth-set-save').addEventListener('click', submitSetPassword);
+  document.getElementById('auth-set-back').addEventListener('click', showAuth);
+  [authPhone, authPassword].forEach(function (el) {
+    if (!el) return;
+    el.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); doLogin(); }
+    });
   });
-  document.getElementById('auth-verify').addEventListener('click', verifyCode);
-  document.getElementById('auth-resend').addEventListener('click', function () {
-    newCode();
-    codeErr.hidden = true;
-    codeBoxes.forEach(function (b) { b.value = ''; });
-    codeBoxes[0].focus();
-    startResendCountdown();
-    toast('الكود اتجدد');
-  });
-  document.getElementById('auth-back').addEventListener('click', function () {
-    clearInterval(resendTimer);
-    authCodeStep.hidden = true;
-    authPhoneStep.hidden = false;
-    setTimeout(function () { authPhone.focus(); }, 60);
-  });
-  document.getElementById('auth-edit').addEventListener('click', function () {
-    clearInterval(resendTimer);
-    authCodeStep.hidden = true;
-    authPhoneStep.hidden = false;
-    setTimeout(function () { authPhone.focus(); }, 60);
+  [setPass, setPass2].forEach(function (el) {
+    if (!el) return;
+    el.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); submitSetPassword(); }
+    });
   });
 
   /* ================= groups ================= */
@@ -1734,6 +1854,12 @@
         state.conversations = state.demoConversations;
         save();
         renderList();
+      }
+      // A leftover local-only session from before passwords: sign in again.
+      if (state.session && !YoviaApi.token()) {
+        state.session = null;
+        save();
+        showAuth();
       }
       return;
     }

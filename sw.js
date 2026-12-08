@@ -1,6 +1,6 @@
 /* Yovia Chat service worker: offline shell + Web Push notifications. */
 
-var VERSION = 'yovia-chat-v1';
+var VERSION = 'yovia-chat-v6';
 var SHELL = [
   './',
   './index.html',
@@ -35,7 +35,9 @@ self.addEventListener('fetch', function (event) {
   var request = event.request;
   if (request.method !== 'GET') return;
   var url = new URL(request.url);
-  if (url.origin !== self.location.origin) return;   // the API is a different origin
+  if (url.origin !== self.location.origin) return;
+  // Never cache the API: it now lives on this origin under /api.
+  if (url.pathname === '/api' || url.pathname.indexOf('/api/') === 0) return;
 
   if (request.mode === 'navigate') {
     event.respondWith(fetch(request).catch(function () { return caches.match('./index.html'); }));
@@ -44,12 +46,14 @@ self.addEventListener('fetch', function (event) {
 
   event.respondWith(
     caches.match(request).then(function (hit) {
-      if (hit) return hit;
-      return fetch(request).then(function (response) {
-        var copy = response.clone();
-        caches.open(VERSION).then(function (cache) { cache.put(request, copy); }).catch(function () {});
+      var network = fetch(request).then(function (response) {
+        if (response && response.ok) {
+          var copy = response.clone();
+          caches.open(VERSION).then(function (cache) { cache.put(request, copy); }).catch(function () {});
+        }
         return response;
-      }).catch(function () { return new Response('', { status: 504 }); });
+      }).catch(function () { return hit || new Response('', { status: 504 }); });
+      return hit || network;
     })
   );
 });

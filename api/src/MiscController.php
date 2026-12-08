@@ -17,13 +17,14 @@ final class MiscController
 
         $users = Db::asUser($me['id'], function (PDO $pdo) use ($me, $like): array {
             $st = $pdo->prepare(
-                'select id, phone, display_name, avatar_path, is_assistant, last_seen_at
+                'select id, phone, display_name, username, avatar_path, is_assistant, last_seen_at
                  from profiles
-                 where id <> :me and (display_name ilike :q or coalesce(phone, \'\') like :q)
+                 where id <> :me and (display_name ilike :q or coalesce(phone, \'\') like :q
+                                      or coalesce(username, \'\') ilike :q2)
                  order by is_assistant desc, display_name
                  limit 30'
             );
-            $st->execute([':me' => $me['id'], ':q' => $like]);
+            $st->execute([':me' => $me['id'], ':q' => $like, ':q2' => $like]);
             return $st->fetchAll();
         });
 
