@@ -612,13 +612,14 @@
     var html = '';
 
     if (key === 'account') {
-      var myPhone = (state.session && state.session.phone) || '';
+      var myPhone = (server.user && server.user.phone) || (state.session && state.session.phone) || '';
+      var myUser = (server.user && server.user.username) || (state.session && state.session.username) || '';
       html = '<div class="list-section"><div class="rows">' +
         rowHtml('الاسم', meName()) +
         rowHtml('الرقم', '<span dir="ltr">' + myPhone + '</span>') +
-        rowHtml('الاسم المعروض', meName()) +
+        rowHtml('اسم المستخدم', myUser ? '<span dir="ltr">@' + myUser + '</span>' : 'لسه مفيش') +
         '</div></div>' +
-        '<div class="detail-note">تعديل بيانات الحساب هيتضاف لما الحسابات تتوصل.</div>';
+        '<div class="detail-note">اسم المستخدم بيتغير من الزرار اللي فوق. تغيير الباسورد لسه مش متاح من جوه التطبيق.</div>';
 
     } else if (key === 'privacy') {
       html = '<div class="list-section"><div class="rows">' +
@@ -937,7 +938,8 @@
 
   function meName() {
     var s = state.session || {};
-    return s.display_name || s.phone || 'أنا';
+    var u = server.user || {};
+    return u.display_name || s.display_name || s.phone || 'أنا';
   }
   var STATUS_TTL = 24 * 60 * 60 * 1000;
   var BG_CLASS = { gold: 'bg-gold', slate: 'bg-slate', ink: 'bg-ink' };
@@ -1346,7 +1348,14 @@
   function afterLogin(res) {
     YoviaApi.setToken(res.token);
     server.user = res.user;
-    state.session = { phone: (res.user && res.user.phone) || authPhone.value, at: Date.now(), server: true };
+    state.session = {
+      phone: (res.user && res.user.phone) || authPhone.value,
+      display_name: (res.user && res.user.display_name) || '',
+      username: (res.user && res.user.username) || '',
+      id: (res.user && res.user.id) || '',
+      at: Date.now(),
+      server: true
+    };
     save();
     auth.hidden = true;
     authPassword.value = '';
@@ -1854,7 +1863,14 @@
       server.user = res.user;
       return hydrate();
     }).then(function () {
-      state.session = { phone: phone, at: Date.now(), server: true };
+      state.session = {
+        phone: phone,
+        display_name: (server.user && server.user.display_name) || '',
+        username: (server.user && server.user.username) || '',
+        id: (server.user && server.user.id) || '',
+        at: Date.now(),
+        server: true
+      };
       save();
       auth.hidden = true;
       toast('متوصل بالسيرفر');
@@ -1908,6 +1924,12 @@
 
     YoviaApi.me().then(function (res) {
       server.user = res.user;
+      if (state.session) {
+        state.session.display_name = (res.user && res.user.display_name) || state.session.display_name || '';
+        state.session.username = (res.user && res.user.username) || state.session.username || '';
+        state.session.phone = (res.user && res.user.phone) || state.session.phone || '';
+        save();
+      }
       return hydrate();
     }).then(function () {
       server.on = true;
