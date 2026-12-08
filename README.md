@@ -76,6 +76,8 @@ YoviaChat.status({ name: 'مريم', text: 'الاجتماع اتحرك للسا
 
 ```
 supabase/schema.sql   قاعدة البيانات (انظر supabase/README.md)
+api/                 الباك إند (PHP) — انظر api/README.md
+docs/STACK.md        خطة التقنية والاستضافة
 index.html            الشاشات: الدخول، القايمة، المحادثة، جروب جديد، معلومات الجروب، الحالات، المكالمات، الحساب، التفاصيل
 assets/css/yovia.css  التوكنز والاستايل + تخطيط اللابتوب
 assets/js/app.js      الحالة والتخزين والتوجيه والإرسال والاستقبال

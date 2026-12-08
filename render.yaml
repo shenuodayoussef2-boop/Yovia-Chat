@@ -1,0 +1,26 @@
+# Free hosting blueprint for the PHP API on Render.
+# Render -> New -> Blueprint -> pick this repo.
+services:
+  - type: web
+    name: yovia-chat-api
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./api/Dockerfile
+    dockerContext: ./api
+    healthCheckPath: /api/health
+    envVars:
+      - key: APP_JWT_SECRET
+        generateValue: true
+      - key: APP_DEBUG
+        value: "false"
+      - key: DB_DSN
+        sync: false
+      - key: DB_USER
+        value: postgres
+      - key: DB_PASSWORD
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false

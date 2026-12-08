@@ -1,0 +1,61 @@
+<?php
+declare(strict_types=1);
+
+/** Uploads to and signs URLs from the private `chat-images` Supabase bucket. */
+final class Storage
+{
+    private const BUCKET = 'chat-images';
+
+    public static function put(string $path, string $bytes, string $mime): void
+    {
+        $url = rtrim(Config::need('SUPABASE_URL'), '/') . '/storage/v1/object/' . self::BUCKET . '/' . ltrim($path, '/');
+        $ch = curl_init($url);
+        curl_setopt_array($ch, [
+            CURLOPT_CUSTOMREQUEST => 'POST',
+            CURLOPT_POSTFIELDS => $bytes,
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_TIMEOUT => 30,
+            CURLOPT_HTTPHEADER => [
+                'Authorization: Bearer ' . Config::need('SUPABASE_SERVICE_ROLE_KEY'),
+                'Content-Type: ' . $mime,
+                'x-upsert: true',
+            ],
+        ]);
+        $response = curl_exec($ch);
+        $status = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $error = curl_error($ch);
+        curl_close($ch);
+        if ($response === false || $status >= 300) {
+            throw new RuntimeException('storage upload failed: ' . ($error !== '' ? $error : (string) $response));
+        }
+    }
+
+    /** A short-lived link the app can show for a private image, or null. */
+    public static function signedUrl(?string $path, int $seconds = 3600): ?string
+    {
+        if ($path === null || $path === '') {
+            return null;
+        }
+        $base = rtrim(Config::need('SUPABASE_URL'), '/');
+        $ch = curl_init($base . '/storage/v1/object/sign/' . self::BUCKET . '/' . ltrim($path, '/'));
+        curl_setopt_array($ch, [
+            CURLOPT_CUSTOMREQUEST => 'POST',
+            CURLOPT_POSTFIELDS => json_encode(['expiresIn' => $seconds], JSON_THROW_ON_ERROR),
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_TIMEOUT => 15,
+            CURLOPT_HTTPHEADER => [
+                'Authorization: Bearer ' . Config::need('SUPABASE_SERVICE_ROLE_KEY'),
+                'Content-Type: application/json',
+            ],
+        ]);
+        $response = curl_exec($ch);
+        $status = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+        if ($response === false || $status >= 300) {
+            return null;
+        }
+        $data = json_decode((string) $response, true);
+        $signed = is_array($data) ? ($data['signedURL'] ?? $data['signedUrl'] ?? null) : null;
+        return is_string($signed) ? $base . '/storage/v1' . $signed : null;
+    }
+}

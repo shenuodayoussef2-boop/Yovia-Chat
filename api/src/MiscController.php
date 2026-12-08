@@ -1,0 +1,147 @@
+<?php
+declare(strict_types=1);
+
+/** Health check, people search, statuses, and the call log. */
+final class MiscController
+{
+    public static function health(): never
+    {
+        Http::json(['ok' => true, 'app' => 'yovia-chat-api', 'php' => PHP_VERSION, 'time' => gmdate('c')]);
+    }
+
+    public static function users(): never
+    {
+        $me = Auth::user();
+        $query = trim((string) (Http::query('q') ?? ''));
+        $like = '%' . str_replace(['%', '_'], ['\%', '\_'], $query) . '%';
+
+        $users = Db::asUser($me['id'], function (PDO $pdo) use ($me, $like): array {
+            $st = $pdo->prepare(
+                'select id, phone, display_name, avatar_path, is_assistant, last_seen_at
+                 from profiles
+                 where id <> :me and (display_name ilike :q or coalesce(phone, \'\') like :q)
+                 order by is_assistant desc, display_name
+                 limit 30'
+            );
+            $st->execute([':me' => $me['id'], ':q' => $like]);
+            return $st->fetchAll();
+        });
+
+        foreach ($users as &$user) {
+            $user['avatar_url'] = Storage::signedUrl($user['avatar_path']);
+        }
+        unset($user);
+
+        Http::json(['users' => $users]);
+    }
+
+    public static function statuses(): never
+    {
+        $me = Auth::user();
+        $rows = Db::asUser($me['id'], function (PDO $pdo) use ($me): array {
+            $st = $pdo->prepare(
+                'select s.id, s.user_id, s.body, s.bg, s.created_at, s.expires_at,
+                        p.display_name, p.avatar_path
+                 from statuses s join profiles p on p.id = s.user_id
+                 where s.expires_at > now()
+                   and (s.user_id = :me or public.shares_conversation(s.user_id))
+                 order by s.created_at desc
+                 limit 100'
+            );
+            $st->execute([':me' => $me['id']]);
+            return $st->fetchAll();
+        });
+
+        foreach ($rows as &$row) {
+            $row['avatar_url'] = Storage::signedUrl($row['avatar_path']);
+        }
+        unset($row);
+
+        Http::json(['statuses' => $rows]);
+    }
+
+    public static function postStatus(): never
+    {
+        $me = Auth::user();
+        $body = Http::body();
+        $text = Http::requireString($body, 'body', 140);
+        $bg = (string) ($body['bg'] ?? 'gold');
+        if (!in_array($bg, ['gold', 'slate', 'ink'], true)) {
+            $bg = 'gold';
+        }
+
+        $row = Db::asUser($me['id'], function (PDO $pdo) use ($me, $text, $bg): array {
+            $st = $pdo->prepare(
+                'insert into statuses (user_id, body, bg) values (:user, :body, :bg)
+                 returning id, user_id, body, bg, created_at, expires_at'
+            );
+            $st->execute([':user' => $me['id'], ':body' => $text, ':bg' => $bg]);
+            return $st->fetch() ?: [];
+        });
+
+        Http::json(['status' => $row], 201);
+    }
+
+    public static function deleteStatus(string $statusId): never
+    {
+        $me = Auth::user();
+        Db::asUser($me['id'], function (PDO $pdo) use ($statusId): void {
+            $st = $pdo->prepare('delete from statuses where id = :id');
+            $st->execute([':id' => $statusId]);
+            if ($st->rowCount() === 0) {
+                Http::error(404, 'not_found', 'الحالة دي مش موجودة');
+            }
+        });
+        Http::json(['ok' => true]);
+    }
+
+    public static function calls(): never
+    {
+        $me = Auth::user();
+        $rows = Db::asUser($me['id'], function (PDO $pdo) use ($me): array {
+            $st = $pdo->prepare(
+                'select c.id, c.caller_id, c.callee_id, c.conversation_id, c.outcome, c.started_at, c.duration_seconds,
+                        caller.display_name as caller_name, callee.display_name as callee_name
+                 from calls c
+                 left join profiles caller on caller.id = c.caller_id
+                 left join profiles callee on callee.id = c.callee_id
+                 where c.caller_id = :me or c.callee_id = :me2
+                 order by c.started_at desc
+                 limit 100'
+            );
+            $st->execute([':me' => $me['id'], ':me2' => $me['id']]);
+            return $st->fetchAll();
+        });
+
+        Http::json(['calls' => $rows]);
+    }
+
+    public static function logCall(): never
+    {
+        $me = Auth::user();
+        $body = Http::body();
+        $callee = isset($body['callee_id']) ? (string) $body['callee_id'] : null;
+        $conversation = isset($body['conversation_id']) ? (string) $body['conversation_id'] : null;
+        $outcome = (string) ($body['outcome'] ?? 'unavailable');
+        if (!in_array($outcome, ['unavailable', 'missed', 'answered', 'declined'], true)) {
+            $outcome = 'unavailable';
+        }
+
+        $row = Db::asUser($me['id'], function (PDO $pdo) use ($me, $callee, $conversation, $outcome): array {
+            $st = $pdo->prepare(
+                'insert into calls (caller_id, callee_id, conversation_id, outcome)
+                 values (:caller, :callee, :conv, :outcome)
+                 returning id, caller_id, callee_id, conversation_id, outcome, started_at, duration_seconds'
+            );
+            $st->execute([
+                ':caller' => $me['id'],
+                ':callee' => $callee,
+                ':conv' => $conversation,
+                ':outcome' => $outcome,
+            ]);
+            return $st->fetch() ?: [];
+        });
+
+        Http::json(['call' => $row], 201);
+    }
+}

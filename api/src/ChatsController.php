@@ -1,0 +1,188 @@
+<?php
+declare(strict_types=1);
+
+/** The chat list, opening a direct chat, creating a group, members, read state. */
+final class ChatsController
+{
+    public static function index(): never
+    {
+        $me = Auth::user();
+        $chats = Db::asUser($me['id'], function (PDO $pdo) use ($me): array {
+            $st = $pdo->prepare(
+                "select c.id, c.kind, c.title, c.photo_path, c.updated_at,
+                        me.last_read_at, me.muted,
+                        case when c.kind = 'direct' then other.display_name else c.title end as display_name,
+                        case when c.kind = 'direct' then other.avatar_path else c.photo_path end as display_avatar,
+                        case when c.kind = 'direct' then other.id end as other_user_id,
+                        last_msg.body as last_body,
+                        last_msg.image_path as last_image_path,
+                        last_msg.created_at as last_at,
+                        last_msg.sender_id as last_sender_id,
+                        (select count(*) from messages m
+                          where m.conversation_id = c.id
+                            and m.created_at > me.last_read_at
+                            and m.sender_id <> :me_unread) as unread
+                 from conversations c
+                 join members me on me.conversation_id = c.id and me.user_id = :me
+                 left join lateral (
+                   select p.id, p.display_name, p.avatar_path
+                   from members m2 join profiles p on p.id = m2.user_id
+                   where m2.conversation_id = c.id and m2.user_id <> :me_other
+                   limit 1
+                 ) other on true
+                 left join lateral (
+                   select m.body, m.image_path, m.created_at, m.sender_id
+                   from messages m where m.conversation_id = c.id
+                   order by m.created_at desc limit 1
+                 ) last_msg on true
+                 order by coalesce(last_msg.created_at, c.updated_at) desc
+                 limit 100"
+            );
+            $st->execute([':me' => $me['id'], ':me_unread' => $me['id'], ':me_other' => $me['id']]);
+            return $st->fetchAll();
+        });
+
+        foreach ($chats as &$chat) {
+            $chat['unread'] = (int) $chat['unread'];
+            $chat['display_avatar_url'] = Storage::signedUrl($chat['display_avatar']);
+            $chat['last_image_url'] = Storage::signedUrl($chat['last_image_path']);
+        }
+        unset($chat);
+
+        Http::json(['chats' => $chats]);
+    }
+
+    public static function direct(): never
+    {
+        $me = Auth::user();
+        $body = Http::body();
+        $other = Http::requireString($body, 'user_id', 40);
+        if ($other === $me['id']) {
+            Http::error(422, 'self_chat', 'مش هتقدر تفتح محادثة مع نفسك');
+        }
+
+        $id = Db::asUser($me['id'], function (PDO $pdo) use ($other): ?string {
+            $st = $pdo->prepare('select public.start_direct(:other) as id');
+            $st->execute([':other' => $other]);
+            $id = $st->fetchColumn();
+            return $id === false ? null : (string) $id;
+        });
+
+        if ($id === null) {
+            Http::error(500, 'chat_failed', 'مش عارفين نفتح المحادثة، جرب تاني');
+        }
+        Http::json(['conversation_id' => $id], 201);
+    }
+
+    public static function group(): never
+    {
+        $me = Auth::user();
+        $body = Http::body();
+        $title = Http::requireString($body, 'title', 80);
+        $members = $body['member_ids'] ?? [];
+        if (!is_array($members)) {
+            Http::error(422, 'bad_members', 'member_ids لازم تكون ليستة');
+        }
+        $members = array_values(array_filter(array_map('strval', $members), static fn (string $id): bool => $id !== ''));
+        if ($members === []) {
+            Http::error(422, 'bad_members', 'اختار عضو واحد على الأقل');
+        }
+        $photo = isset($body['photo_path']) ? (string) $body['photo_path'] : null;
+
+        $id = Db::asUser($me['id'], function (PDO $pdo) use ($title, $members, $photo): ?string {
+            $st = $pdo->prepare("select public.create_group(:title, :members::uuid[], :photo) as id");
+            $st->execute([
+                ':title' => $title,
+                ':members' => '{' . implode(',', $members) . '}',
+                ':photo' => $photo,
+            ]);
+            $id = $st->fetchColumn();
+            return $id === false ? null : (string) $id;
+        });
+
+        if ($id === null) {
+            Http::error(500, 'group_failed', 'مش عارفين نعمل الجروب، جرب تاني');
+        }
+        Http::json(['conversation_id' => $id], 201);
+    }
+
+    public static function show(string $conversationId): never
+    {
+        $me = Auth::user();
+        $data = Db::asUser($me['id'], function (PDO $pdo) use ($conversationId, $me): array {
+            Guard::member($pdo, $conversationId);
+            $st = $pdo->prepare('select id, kind, title, photo_path, created_by, created_at, updated_at
+                                 from conversations where id = :id');
+            $st->execute([':id' => $conversationId]);
+            $conversation = $st->fetch() ?: [];
+
+            $st = $pdo->prepare(
+                'select m.user_id, m.role, m.joined_at, m.last_read_at, m.muted,
+                        p.display_name, p.avatar_path, p.phone, p.is_assistant
+                 from members m join profiles p on p.id = m.user_id
+                 where m.conversation_id = :id
+                 order by m.joined_at'
+            );
+            $st->execute([':id' => $conversationId]);
+            $members = $st->fetchAll();
+
+            $isAdmin = false;
+            foreach ($members as $member) {
+                if ($member['user_id'] === $me['id'] && $member['role'] === 'admin') {
+                    $isAdmin = true;
+                }
+            }
+            return ['conversation' => $conversation, 'members' => $members, 'is_admin' => $isAdmin];
+        });
+
+        $data['conversation']['photo_url'] = Storage::signedUrl($data['conversation']['photo_path'] ?? null);
+        foreach ($data['members'] as &$member) {
+            $member['avatar_url'] = Storage::signedUrl($member['avatar_path']);
+        }
+        unset($member);
+
+        Http::json($data);
+    }
+
+    public static function read(string $conversationId): never
+    {
+        $me = Auth::user();
+        Db::asUser($me['id'], function (PDO $pdo) use ($conversationId): void {
+            Guard::member($pdo, $conversationId);
+            $st = $pdo->prepare('select public.mark_read(:conv)');
+            $st->execute([':conv' => $conversationId]);
+        });
+        Http::json(['ok' => true]);
+    }
+
+    public static function addMember(string $conversationId): never
+    {
+        $me = Auth::user();
+        $body = Http::body();
+        $userId = Http::requireString($body, 'user_id', 40);
+
+        Db::asUser($me['id'], function (PDO $pdo) use ($conversationId, $userId): void {
+            Guard::admin($pdo, $conversationId);
+            $st = $pdo->prepare(
+                "insert into members (conversation_id, user_id) values (:conv, :user)
+                 on conflict (conversation_id, user_id) do nothing"
+            );
+            $st->execute([':conv' => $conversationId, ':user' => $userId]);
+        });
+
+        Http::json(['ok' => true], 201);
+    }
+
+    public static function removeMember(string $conversationId, string $userId): never
+    {
+        $me = Auth::user();
+        Db::asUser($me['id'], function (PDO $pdo) use ($conversationId, $userId): void {
+            $st = $pdo->prepare('delete from members where conversation_id = :conv and user_id = :user');
+            $st->execute([':conv' => $conversationId, ':user' => $userId]);
+            if ($st->rowCount() === 0) {
+                Http::error(404, 'not_found', 'العضو ده مش في المحادثة');
+            }
+        });
+        Http::json(['ok' => true]);
+    }
+}
