@@ -8,6 +8,10 @@ final class Storage
 
     public static function put(string $path, string $bytes, string $mime): void
     {
+        $key = Config::get('SUPABASE_SERVICE_ROLE_KEY');
+        if ($key === null) {
+            throw new RuntimeException('SUPABASE_SERVICE_ROLE_KEY is not set, so images cannot be uploaded');
+        }
         $url = rtrim(Config::need('SUPABASE_URL'), '/') . '/storage/v1/object/' . self::BUCKET . '/' . ltrim($path, '/');
         $ch = curl_init($url);
         curl_setopt_array($ch, [
@@ -16,7 +20,7 @@ final class Storage
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_TIMEOUT => 30,
             CURLOPT_HTTPHEADER => [
-                'Authorization: Bearer ' . Config::need('SUPABASE_SERVICE_ROLE_KEY'),
+                'Authorization: Bearer ' . $key,
                 'Content-Type: ' . $mime,
                 'x-upsert: true',
             ],
@@ -36,7 +40,11 @@ final class Storage
         if ($path === null || $path === '') {
             return null;
         }
-        $base = rtrim(Config::need('SUPABASE_URL'), '/');
+        $key = Config::get('SUPABASE_SERVICE_ROLE_KEY');
+        $base = rtrim((string) Config::get('SUPABASE_URL', ''), '/');
+        if ($key === null || $base === '') {
+            return null;   // no storage configured yet: the app shows text only
+        }
         $ch = curl_init($base . '/storage/v1/object/sign/' . self::BUCKET . '/' . ltrim($path, '/'));
         curl_setopt_array($ch, [
             CURLOPT_CUSTOMREQUEST => 'POST',
@@ -44,7 +52,7 @@ final class Storage
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_TIMEOUT => 15,
             CURLOPT_HTTPHEADER => [
-                'Authorization: Bearer ' . Config::need('SUPABASE_SERVICE_ROLE_KEY'),
+                'Authorization: Bearer ' . $key,
                 'Content-Type: application/json',
             ],
         ]);
