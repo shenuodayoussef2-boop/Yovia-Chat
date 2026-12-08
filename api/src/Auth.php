@@ -41,7 +41,7 @@ final class Auth
         return Jwt::encode(['sub' => $userId, 'iat' => time(), 'exp' => time() + 86400 * max(1, $days)]);
     }
 
-    /** +201229010082 style: keep a single leading +, digits only. */
+    /** Keeps a single leading + and digits only. */
     public static function normalizePhone(string $raw): string
     {
         $phone = preg_replace('/[^0-9+]/', '', $raw) ?? '';

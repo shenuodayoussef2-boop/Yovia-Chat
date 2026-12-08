@@ -531,7 +531,11 @@
 
     var profilePhone = document.getElementById('profile-phone');
     if (profilePhone) {
-      profilePhone.textContent = (state.session && state.session.phone) || '+20 122 901 0082';
+      profilePhone.textContent = (state.session && state.session.phone) || '';
+      var profileName = document.getElementById('profile-name');
+      if (profileName) {
+        profileName.textContent = (state.session && state.session.display_name) || '';
+      }
     }
 
     var splashSub = document.querySelector('#desk-splash .splash-sub');
@@ -584,11 +588,11 @@
     var html = '';
 
     if (key === 'account') {
-      var myPhone = (state.session && state.session.phone) || '+20 122 901 0082';
+      var myPhone = (state.session && state.session.phone) || '';
       html = '<div class="list-section"><div class="rows">' +
-        rowHtml('الاسم', ME) +
+        rowHtml('الاسم', meName()) +
         rowHtml('الرقم', '<span dir="ltr">' + myPhone + '</span>') +
-        rowHtml('الاسم المعروض', ME) +
+        rowHtml('الاسم المعروض', meName()) +
         '</div></div>' +
         '<div class="detail-note">تعديل بيانات الحساب هيتضاف لما الحسابات تتوصل.</div>';
 
@@ -790,7 +794,10 @@
 
   /* ================= statuses ================= */
 
-  var ME = 'يوسف شنوده';
+  function meName() {
+    var s = state.session || {};
+    return s.display_name || s.phone || 'أنا';
+  }
   var STATUS_TTL = 24 * 60 * 60 * 1000;
   var BG_CLASS = { gold: 'bg-gold', slate: 'bg-slate', ink: 'bg-ink' };
   var draftBg = 'gold';
@@ -880,7 +887,7 @@
 
     var mine = state.statuses.filter(function (st) { return st.mine; })
       .sort(function (a, b) { return a.ts - b.ts; });
-    myStatusEl.appendChild(statusRow(ME, mine, true));
+    myStatusEl.appendChild(statusRow(meName(), mine, true));
 
     var groups = {}, order = [];
     state.statuses.forEach(function (st) {
@@ -921,7 +928,7 @@
     var text = statusText.value.trim();
     if (!text) { statusText.focus(); return; }
     state.statuses = state.statuses || [];
-    state.statuses.push({ id: uid(), name: ME, text: text, bg: draftBg, ts: Date.now(), mine: true });
+    state.statuses.push({ id: uid(), name: meName(), text: text, bg: draftBg, ts: Date.now(), mine: true });
     save();
     sheetStatus.hidden = true;
     renderStatus();
@@ -960,7 +967,7 @@
 
     viewerBody.className = 'viewer-body ' + (BG_CLASS[st.bg] || 'bg-gold');
     viewerText.textContent = st.text;
-    viewerName.textContent = viewerIsMine ? ME : st.name;
+    viewerName.textContent = viewerIsMine ? meName() : st.name;
     viewerTime.textContent = ago(st.ts);
     viewerAvatar.textContent = viewerIsMine ? 'ي' : (st.name || '؟').trim().charAt(0);
     viewerAvatar.classList.toggle('avatar-gold', viewerIsMine);
@@ -1408,7 +1415,7 @@
         '<div class="group-head-sub">جروب · ' + members.length + ' أعضاء</div>' +
       '</div>' +
       '<div class="list-section"><div class="section-label">الأعضاء</div><div class="rows">' +
-        rowHtml(ME + ' (أنت)', 'المنشئ') +
+        rowHtml(meName() + ' (أنت)', 'المنشئ') +
         members.map(function (m) { return rowHtml(esc(m), 'عضو'); }).join('') +
       '</div></div>' +
       '<div class="detail-note">مفيش سيرفر لسه، فالأعضاء دول أسماء محفوظة على الجهاز، والرسايل مش بتوصلهم.</div>';

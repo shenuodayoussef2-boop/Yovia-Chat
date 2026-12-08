@@ -11,7 +11,7 @@ create extension if not exists pgcrypto;
 -- ---------------------------------------------------------------------------
 create table if not exists public.profiles (
   id            uuid primary key,                       -- = auth.users.id for real users
-  phone         text unique,                            -- e.g. +201229010082 (null for Yovia)
+  phone         text unique,                            -- e.g. +201234567890 (null for Yovia)
   display_name  text not null default '',
   avatar_path   text,                                   -- path in the chat-images bucket
   is_assistant  boolean not null default false,         -- true only for the Yovia contact
