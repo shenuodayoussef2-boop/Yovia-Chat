@@ -335,8 +335,27 @@
 
       if (conv.id === currentId) li.classList.add('is-active');
 
-      var go = function () { window.location.hash = '#/chat/' + conv.id; };
+      var go = function () {
+        if (li.getAttribute('data-menu-open') === '1') { li.removeAttribute('data-menu-open'); return; }
+        window.location.hash = '#/chat/' + conv.id;
+      };
       li.addEventListener('click', go);
+      var pressTimer = null;
+      li.addEventListener('pointerdown', function (event) {
+        if (event.button && event.button !== 0) return;
+        pressTimer = setTimeout(function () {
+          pressTimer = null;
+          li.setAttribute('data-menu-open', '1');
+          openChatMenu(conv.id);
+        }, 480);
+      });
+      ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (evt) {
+        li.addEventListener(evt, function () { if (pressTimer) { clearTimeout(pressTimer); pressTimer = null; } });
+      });
+      li.addEventListener('contextmenu', function (event) {
+        event.preventDefault();
+        openChatMenu(conv.id);
+      });
       li.addEventListener('keydown', function (e) {
         if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); }
       });
@@ -1314,23 +1333,29 @@
   document.getElementById('chats-more').addEventListener('click', function () {
     window.location.hash = '#/account';
   });
-  document.getElementById('thread-more').addEventListener('click', function () {
-    if (!currentId) return;
-    var conv = find(currentId);
-    var muted = !!(conv && conv.muted);
+  function openChatMenu(convId) {
+    var conv = find(convId);
+    if (!conv || !chatMenu) return;
+    chatMenuTargetId = conv.id;
+    var muted = !!conv.muted;
     ['chat-mute-8h', 'chat-mute-1w', 'chat-mute-always'].forEach(function (id) {
       var el = document.getElementById(id);
       if (el) { el.hidden = muted; }
     });
     var unmuteRow = document.getElementById('chat-unmute');
     if (unmuteRow) { unmuteRow.hidden = !muted; }
-    var archived = !!(conv && conv.archived);
+    var archived = !!conv.archived;
     var archiveRow = document.getElementById('chat-archive');
     if (archiveRow) { archiveRow.hidden = archived; }
     var unarchiveRow = document.getElementById('chat-unarchive');
     if (unarchiveRow) { unarchiveRow.hidden = !archived; }
+    var blocked = !!(conv.otherId && state.blocked && state.blocked.indexOf(conv.otherId) !== -1);
+    var blockRow = document.getElementById('chat-block');
+    if (blockRow) { blockRow.hidden = blocked; }
+    var unblockRow = document.getElementById('chat-unblock');
+    if (unblockRow) { unblockRow.hidden = !blocked; }
     chatMenu.hidden = false;
-  });
+  }
 
   function openSheet() {
     sheet.hidden = false;
@@ -2946,6 +2971,7 @@
       }
       conv.muted = !!chat.muted;
       conv.archived = !!chat.archived;
+      conv.otherId = chat.other_user_id || conv.otherId || null;
       conv.name = chat.display_name || chat.title || conv.name;
       conv.isGroup = chat.kind === 'group';
       conv.photo = chat.display_avatar_url || null;
@@ -2973,6 +2999,11 @@
 
   function pollChats() {
     if (!server.on) return Promise.resolve();
+    if (!state.blocked) {
+      YoviaApi.blocks().then(function (res) {
+        state.blocked = (res && res.blocked) || [];
+      }).catch(function () { state.blocked = state.blocked || []; });
+    }
     var startedAt = Date.now();
     return YoviaApi.chats().then(function (res) {
       // A response that left before the clear can still carry the old chat.
@@ -2986,6 +3017,7 @@
   var msgMenu = document.getElementById('msg-menu');
   var chatMenu = document.getElementById('chat-menu');
   var msgMenuTarget = null;
+  var chatMenuTargetId = null;
   var pressTimer = null;
   var suppressThreadClick = false;
 
@@ -3086,7 +3118,7 @@
   }
 
   function setChatArchived(archived) {
-    var conv = find(currentId);
+    var conv = find(chatMenuTargetId || currentId);
     if (!conv || !conv.server) { toast('الأرشفة بتحتاج تكون متوصل بالحساب'); return; }
     YoviaApi.archiveChat(conv.id, { archived: archived }).then(function (res) {
       conv.archived = !!(res && res.archived);
@@ -3097,6 +3129,30 @@
       toast((e && e.message) ? e.message : 'مش قادر أأرشف دلوقتي');
     });
   }
+
+  function setChatBlocked(blocked) {
+    var conv = find(chatMenuTargetId || currentId);
+    if (!conv || !conv.server || !conv.otherId) { toast('الحظر بيحتاج تكون متوصل بالحساب'); return; }
+    var task = blocked ? YoviaApi.blockUser(conv.otherId) : YoviaApi.unblockUser(conv.otherId);
+    task.then(function () {
+      state.blocked = (state.blocked || []).filter(function (id) { return id !== conv.otherId; });
+      if (blocked) { state.blocked.push(conv.otherId); }
+      if (chatMenu) { chatMenu.hidden = true; }
+      toast(blocked ? 'المستخدم اتحظر' : 'الحظر اتلغى');
+    }).catch(function (e) {
+      toast((e && e.message) ? e.message : 'مش قادر أغيّر الحظر دلوقتي');
+    });
+  }
+
+  [['chat-block', true], ['chat-unblock', false]].forEach(function (pair) {
+    var el = document.getElementById(pair[0]);
+    if (el) {
+      el.addEventListener('click', function (event) {
+        event.preventDefault();
+        setChatBlocked(pair[1]);
+      });
+    }
+  });
 
   [['chat-archive', true], ['chat-unarchive', false]].forEach(function (pair) {
     var el = document.getElementById(pair[0]);
@@ -3109,7 +3165,7 @@
   });
 
   function setChatMuted(body) {
-    var conv = find(currentId);
+    var conv = find(chatMenuTargetId || currentId);
     if (!conv || !conv.server) { toast('الكتم بيحتاج تكون متوصل بالحساب'); return; }
     YoviaApi.muteChat(conv.id, body).then(function (res) {
       conv.muted = !!(res && res.muted);
@@ -3180,6 +3236,9 @@
     conv.updatedAt = Date.parse(chat.last_at || chat.updated_at) || conv.updatedAt || Date.now();
     conv.server = true;
     conv.assistant = chat.other_user_id === YoviaApi.YOVIA_ID;
+    conv.otherId = chat.other_user_id || conv.otherId || null;
+    conv.muted = !!chat.muted;
+    conv.archived = !!chat.archived;
     if (!conv.messages.length && (chat.last_body || chat.last_image_path)) {
       conv.messages = [{
         id: 'last-' + chat.id,

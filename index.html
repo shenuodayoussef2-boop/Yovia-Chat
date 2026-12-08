@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/yovia.css?v=33">
+<link rel="stylesheet" href="assets/css/yovia.css?v=34">
 </head>
 <body>
 
@@ -92,9 +92,6 @@
           </button>
           <button class="icon-btn" type="button" aria-label="مكالمة" id="thread-call">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.6 3.5 9 3l1.7 4-2 1.4a12 12 0 0 0 5.9 5.9l1.4-2 4 1.7-.5 2.4a2 2 0 0 1-2.2 1.6C10.6 19.4 4.6 13.4 4 5.7a2 2 0 0 1 1.6-2.2Z"/></svg>
-          </button>
-          <button class="icon-btn" type="button" aria-label="المزيد" id="thread-more">
-            <svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="12" cy="19" r="1.7"/></svg>
           </button>
         </div>
       </header>
@@ -444,6 +441,17 @@
           <div class="menu-divider"></div>
 
           <div class="rows menu-group">
+            <button class="row" type="button" id="chat-block">
+              <span class="row-txt"><span class="row-title">حظر</span><span class="row-sub">مش هيقدر يبعتلك ولا يشوف حالاتك</span></span>
+            </button>
+            <button class="row" type="button" id="chat-unblock" hidden>
+              <span class="row-txt"><span class="row-title">إلغاء الحظر</span><span class="row-sub">هيرجع يقدر يبعتلك</span></span>
+            </button>
+          </div>
+
+          <div class="menu-divider"></div>
+
+          <div class="rows menu-group">
             <button class="row danger" type="button" id="chat-clear">
               <span class="row-txt"><span class="row-title">امسح المحادثة عندي</span><span class="row-sub">هتتمسح من عندك بس، الطرف التاني هيفضل شايفها</span></span>
             </button>
@@ -742,9 +750,9 @@
 </div>
 
 <script>window.YOVIA_API_URL = window.location.origin;</script>
-<script src="assets/js/push.js?v=33"></script>
-<script src="assets/js/qrcode.js?v=33"></script>
-    <script src="assets/js/api.js?v=33"></script>
-<script src="assets/js/app.js?v=33"></script>
+<script src="assets/js/push.js?v=34"></script>
+<script src="assets/js/qrcode.js?v=34"></script>
+    <script src="assets/js/api.js?v=34"></script>
+<script src="assets/js/app.js?v=34"></script>
 </body>
 </html>
