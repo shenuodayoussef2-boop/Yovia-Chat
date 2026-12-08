@@ -1202,3 +1202,12 @@ body #status-views-sheet { z-index: 55; }
   object-fit: contain;
 }
 .viewer-body { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; }
+
+/* a photo status fills the frame instead of sitting at its natural size */
+#viewer-body img.viewer-media {
+  width: min(92%, 620px);
+  height: auto;
+  max-height: 68vh;
+  object-fit: contain;
+  background: #0b0c10;
+}
