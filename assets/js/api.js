@@ -58,6 +58,10 @@
           var error = new Error(message);
           error.status = res.status;
           error.code = (data && data.error && data.error.code) || null;
+          // A revoked or expired session: drop it and send the person back to the login screen.
+          if (res.status === 401 && error.code === 'unauthorized' && typeof window.YoviaAuthExpired === 'function') {
+            try { window.YoviaAuthExpired(); } catch (hookErr) {}
+          }
           throw error;
         }
         return data;

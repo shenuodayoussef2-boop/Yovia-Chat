@@ -714,6 +714,23 @@
     return state.conversations.reduce(function (total, c) { return total + c.messages.length; }, 0);
   }
 
+  /** Called when the server refuses our session (a device was revoked, or the token expired). */
+  window.YoviaAuthExpired = function () {
+    if (!state.session) return;
+    if (window.YoviaApi) YoviaApi.setToken('');
+    server.on = false;
+    server.user = null;
+    if (server.timer) clearInterval(server.timer);
+    if (callPollTimer) { clearInterval(callPollTimer); callPollTimer = null; }
+    state = blank();
+    save();
+    renderList();
+    renderStatus();
+    showAuth();
+    window.location.hash = '#/chats';
+    toast('الجلسة دي اتقفلت، سجل دخول تاني');
+  };
+
   /* ---------------- linked devices ---------------- */
 
   function whenLabel(iso) {
@@ -2630,7 +2647,7 @@
 
   /* The service worker caches the shell, so a plain reload can run an old build.
      Compare this build with the one the server ships and take the new one at once. */
-  var BUILD = 'v17';
+  var BUILD = 'v18';
 
   function checkBuild() {
     if (!window.fetch) return;
