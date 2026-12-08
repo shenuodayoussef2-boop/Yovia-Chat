@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/yovia.css?v=16">
+<link rel="stylesheet" href="assets/css/yovia.css?v=17">
 </head>
 <body>
 
@@ -490,6 +490,7 @@
           <div class="auth-err" id="auth-err" hidden></div>
           <button class="btn btn-block" type="button" id="auth-login">دخول</button>
           <button class="link link-center" type="button" id="auth-register">حساب جديد</button>
+          <button class="link link-center" type="button" id="auth-link-start">ربط الجهاز ده بجهازك التاني</button>
         </div>
 
         <div class="auth-step" id="auth-register-step" hidden>
@@ -536,6 +537,14 @@
           <div class="auth-err" id="auth-set-err" hidden></div>
           <button class="btn btn-block" type="button" id="auth-set-save">احفظ وادخل</button>
           <button class="link link-center" type="button" id="auth-set-back">رجوع</button>
+        </div>
+
+        <div class="auth-step" id="auth-link-step" hidden>
+          <div class="auth-sub">ربط الجهاز ده بحسابك</div>
+          <div class="auth-link-code" id="auth-link-code" dir="ltr">…</div>
+          <div class="auth-note">افتح يوفيا شات على الموبايل، الإعدادات ← الأجهزة المرتبطة ← ربط جهاز جديد، واكتب الكود ده. الكود صالح لدقيقتين، وبيتقفل بعد أول استخدام.</div>
+          <div class="auth-err" id="auth-link-err" hidden></div>
+          <button class="link link-center" type="button" id="auth-link-back">رجوع</button>
         </div>
       </div>
     </div>
@@ -586,8 +595,8 @@
 </div>
 
 <script>window.YOVIA_API_URL = window.location.origin;</script>
-<script src="assets/js/push.js?v=16"></script>
-<script src="assets/js/api.js?v=16"></script>
-<script src="assets/js/app.js?v=16"></script>
+<script src="assets/js/push.js?v=17"></script>
+<script src="assets/js/api.js?v=17"></script>
+<script src="assets/js/app.js?v=17"></script>
 </body>
 </html>

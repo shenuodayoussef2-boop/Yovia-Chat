@@ -659,10 +659,21 @@
         '</div></div>';
 
     } else if (key === 'devices') {
-      html = '<div class="list-section"><div class="rows">' +
-        rowHtml('الجهاز ده', navigator.userAgent.indexOf('Mobile') !== -1 ? 'موبايل · المتصفح الحالي' : 'كمبيوتر · المتصفح الحالي', '<span class="pill">نشط</span>') +
+      html = '<div class="list-section"><div class="rows" id="devices-rows">' +
+        rowHtml('الأجهزة المرتبطة', 'بنجهز القايمة…') +
         '</div></div>' +
-        '<div class="detail-note">التطبيق مش بيعرض أجهزة تانية دلوقتي. ربط الأجهزة (وإنك تشوف وتقفل جلسات تانية) لسه مش مبني.</div>';
+        '<div class="list-section"><div class="rows">' +
+        '<button class="row" type="button" id="device-link-open"><span class="row-txt">' +
+        '<span class="row-title">ربط جهاز جديد</span>' +
+        '<span class="row-sub">اكتب الكود اللي ظاهر على الجهاز التاني</span></span></button>' +
+        '</div></div>' +
+        '<div class="pw-form" id="device-link-form" hidden>' +
+        '<div class="auth-field"><input id="device-link-code" type="text" dir="ltr" maxlength="8" autocomplete="off" spellcheck="false" placeholder="الكود (8 حروف وأرقام)" aria-label="كود ربط الجهاز"></div>' +
+        '<div class="auth-err" id="device-link-err" hidden></div>' +
+        '<button class="btn btn-block" type="button" id="device-link-approve">اربط الجهاز ده</button>' +
+        '</div>' +
+        '<div class="detail-note">كل جهاز مربوط بياخد جلسة لوحده. لو قفلته من هنا، أول طلب منه بيترفض على طول.</div>';
+      setTimeout(loadDevices, 0);
 
     } else if (key === 'ai') {
       html = '<div class="list-section"><div class="rows">' +
@@ -701,6 +712,171 @@
 
   function countMessages() {
     return state.conversations.reduce(function (total, c) { return total + c.messages.length; }, 0);
+  }
+
+  /* ---------------- linked devices ---------------- */
+
+  function whenLabel(iso) {
+    var ts = Date.parse(iso);
+    if (!ts) return '';
+    var diff = Date.now() - ts;
+    if (diff < 60000) return 'دلوقتي';
+    if (diff < 3600000) return 'منذ ' + Math.round(diff / 60000) + ' دقيقة';
+    if (diff < 86400000) return 'منذ ' + Math.round(diff / 3600000) + ' ساعة';
+    var d = new Date(ts);
+    return d.getDate() + '/' + (d.getMonth() + 1) + '/' + d.getFullYear();
+  }
+
+  /** Gives this browser a device session if its token predates sessions. */
+  function ensureDeviceSession() {
+    if (!window.YoviaApi || !YoviaApi.token()) return Promise.resolve();
+    return YoviaApi.deviceSession().then(function (res) {
+      if (res && res.token) YoviaApi.setToken(res.token);
+    }).catch(function () {});
+  }
+
+  function loadDevices() {
+    var rows = document.getElementById('devices-rows');
+    if (!rows) return;
+    if (!server.on || !window.YoviaApi || !YoviaApi.token()) {
+      rows.innerHTML = rowHtml('الأجهزة المرتبطة', 'محتاج تكون متوصل بالحساب');
+      return;
+    }
+    YoviaApi.devices().then(function (res) {
+      var list = (res && res.devices) || [];
+      if (!list.length) {
+        rows.innerHTML = rowHtml('الأجهزة المرتبطة', 'مفيش أجهزة مسجلة');
+        return;
+      }
+      rows.innerHTML = list.map(function (d) {
+        var sub = 'اتربط ' + whenLabel(d.created_at) + ' · آخر نشاط ' + whenLabel(d.last_seen_at);
+        var right = d.current
+          ? '<span class="pill">الجهاز ده</span>'
+          : '<button class="link" type="button" data-revoke="' + d.id + '">اقفل</button>';
+        return rowHtml(d.label || 'جهاز', sub, right);
+      }).join('');
+    }).catch(function () {
+      rows.innerHTML = rowHtml('الأجهزة المرتبطة', 'مش قادر أجيب القايمة دلوقتي');
+    });
+  }
+
+  function revokeDevice(id) {
+    if (!window.YoviaApi) return;
+    YoviaApi.revokeDevice(id).then(function (res) {
+      if (res && res.current) {
+        toast('قفلنا الجهاز ده، هتخرج دلوقتي');
+        YoviaApi.setToken('');
+        server.on = false;
+        server.user = null;
+        if (server.timer) clearInterval(server.timer);
+        state = blank();
+        save();
+        renderList();
+        showAuth();
+        window.location.hash = '#/chats';
+        return;
+      }
+      toast('الجهاز اتقفل');
+      loadDevices();
+    }).catch(function (e) {
+      toast((e && e.message) ? e.message : 'مش قادر أقفل الجهاز ده');
+    });
+  }
+
+  function approveDeviceLink() {
+    var input = document.getElementById('device-link-code');
+    var err = document.getElementById('device-link-err');
+    var btn = document.getElementById('device-link-approve');
+    if (!input || !err || !btn || !window.YoviaApi) return;
+
+    var code = (input.value || '').trim().toUpperCase();
+    if (code.length < 6) {
+      err.textContent = 'اكتب الكود كامل';
+      err.hidden = false;
+      input.focus();
+      return;
+    }
+    err.hidden = true;
+    btn.disabled = true;
+    YoviaApi.approveDeviceLink(code).then(function () {
+      input.value = '';
+      toast('الجهاز اتربط');
+      loadDevices();
+    }).catch(function (e) {
+      err.textContent = (e && e.message) ? e.message : 'مش قادر أربط الجهاز ده';
+      err.hidden = false;
+    }).then(function () { btn.disabled = false; });
+  }
+
+  function stopLinkPoll() {
+    if (authLinkTimer) {
+      clearInterval(authLinkTimer);
+      authLinkTimer = null;
+    }
+  }
+
+  /** This browser has no account yet: show a code and wait for the phone to approve it. */
+  function startDeviceLink() {
+    if (!window.YoviaApi) return;
+    authErr.hidden = true;
+    if (authLinkErr) authLinkErr.hidden = true;
+
+    YoviaApi.startDeviceLink().then(function (res) {
+      if (!res || !res.code) throw new Error('مش قادر أعمل كود دلوقتي');
+      authPhoneStep.hidden = true;
+      authRegisterStep.hidden = true;
+      if (authSetStep) authSetStep.hidden = true;
+      authLinkStep.hidden = false;
+      authLinkCode.textContent = res.code;
+      stopLinkPoll();
+
+      var deadline = Date.now() + ((Number(res.expires_in) || 120) * 1000);
+      authLinkTimer = setInterval(function () {
+        if (Date.now() > deadline) {
+          stopLinkPoll();
+          authLinkErr.textContent = 'الكود انتهت صلاحيته، اضغط رجوع واعمل كود جديد';
+          authLinkErr.hidden = false;
+          return;
+        }
+        YoviaApi.deviceLinkStatus(res.code).then(function (st) {
+          if (!st) return;
+          if (st.status === 'approved' && st.token) {
+            stopLinkPoll();
+            YoviaApi.setToken(st.token);
+            authLinkStep.hidden = true;
+            auth.hidden = true;
+            server.on = true;
+            return YoviaApi.me().then(function (me) {
+              server.user = me.user;
+              state.session = {
+                phone: (me.user && me.user.phone) || '',
+                display_name: (me.user && me.user.display_name) || '',
+                username: (me.user && me.user.username) || '',
+                id: (me.user && me.user.id) || '',
+                at: Date.now(),
+                server: true
+              };
+              save();
+              return hydrate();
+            }).then(function () {
+              startServerPoll();
+              startCallPolling();
+              route();
+              toast('الجهاز اتربط');
+            });
+          }
+          if (st.status === 'expired' || st.status === 'used') {
+            stopLinkPoll();
+            authLinkErr.textContent = st.status === 'used'
+              ? 'الكود ده اتستخدم خلاص'
+              : 'الكود انتهت صلاحيته، اضغط رجوع واعمل كود جديد';
+            authLinkErr.hidden = false;
+          }
+        }).catch(function () {});
+      }, 2500);
+    }).catch(function (e) {
+      authFail((e && e.message) ? e.message : 'مش قادر أبدأ الربط دلوقتي');
+    });
   }
 
   /* ---------------- password change ---------------- */
@@ -880,6 +1056,23 @@
       save();
       return;
     }
+
+    if (event.target.closest('#auth-link-start')) { startDeviceLink(); return; }
+    if (event.target.closest('#auth-link-back')) { showAuth(); return; }
+
+    var revokeBtn = event.target.closest('[data-revoke]');
+    if (revokeBtn) { revokeDevice(revokeBtn.getAttribute('data-revoke')); return; }
+
+    if (event.target.closest('#device-link-open')) {
+      var linkForm = document.getElementById('device-link-form');
+      if (linkForm) {
+        linkForm.hidden = false;
+        var linkInput = document.getElementById('device-link-code');
+        if (linkInput) linkInput.focus();
+      }
+      return;
+    }
+    if (event.target.closest('#device-link-approve')) { approveDeviceLink(); return; }
 
     if (event.target.closest('#pw-save')) { changePasswordForm(); return; }
 
@@ -1478,6 +1671,10 @@
   var auth = document.getElementById('auth');
   var authPhoneStep = document.getElementById('auth-phone-step');
   var authSetStep = document.getElementById('auth-set-step');
+  var authLinkStep = document.getElementById('auth-link-step');
+  var authLinkCode = document.getElementById('auth-link-code');
+  var authLinkErr = document.getElementById('auth-link-err');
+  var authLinkTimer = null;
   var authCc = document.getElementById('auth-cc');
   var authPhone = document.getElementById('auth-phone');
   var authPassword = document.getElementById('auth-password');
@@ -1506,6 +1703,8 @@
 
   function showAuth() {
     auth.hidden = false;
+    stopLinkPoll();
+    if (authLinkStep) authLinkStep.hidden = true;
     if (authSetStep) authSetStep.hidden = true;
     if (authRegisterStep) authRegisterStep.hidden = true;
     authPhoneStep.hidden = false;
@@ -2117,6 +2316,7 @@
 
     YoviaApi.me().then(function (res) {
       server.user = res.user;
+      ensureDeviceSession();
       if (state.session) {
         state.session.display_name = (res.user && res.user.display_name) || state.session.display_name || '';
         state.session.username = (res.user && res.user.username) || state.session.username || '';
@@ -2430,7 +2630,7 @@
 
   /* The service worker caches the shell, so a plain reload can run an old build.
      Compare this build with the one the server ships and take the new one at once. */
-  var BUILD = 'v16';
+  var BUILD = 'v17';
 
   function checkBuild() {
     if (!window.fetch) return;

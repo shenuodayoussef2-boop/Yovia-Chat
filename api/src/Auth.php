@@ -5,6 +5,7 @@ declare(strict_types=1);
 final class Auth
 {
     private static ?array $user = null;
+    private static ?string $sid = null;
 
     /** The signed-in profile, or a 401. */
     public static function user(): array
@@ -20,6 +21,15 @@ final class Auth
             $claims = Jwt::decode(trim($match[1]));
         } catch (Throwable $e) {
             Http::error(401, 'unauthorized', 'الجلسة انتهت، سجل دخول تاني');
+        }
+        // Tokens minted from now on name their device session, so revoking a device
+        // takes effect on its very next request. Older tokens have no session id.
+        $sid = isset($claims['sid']) ? (string) $claims['sid'] : '';
+        if ($sid !== '') {
+            if (!self::sessionAlive($sid)) {
+                Http::error(401, 'unauthorized', 'الجلسة دي اتقفلت من الأجهزة المرتبطة، سجل دخول تاني');
+            }
+            self::$sid = $sid;
         }
         $id = (string) $claims['sub'];
         $row = Db::asUser($id, function (PDO $pdo) use ($id): ?array {
@@ -38,7 +48,74 @@ final class Auth
     public static function tokenFor(string $userId): string
     {
         $days = (int) Config::get('TOKEN_DAYS', '30');
-        return Jwt::encode(['sub' => $userId, 'iat' => time(), 'exp' => time() + 86400 * max(1, $days)]);
+        $claims = ['sub' => $userId, 'iat' => time(), 'exp' => time() + 86400 * max(1, $days)];
+        $sid = self::startSession($userId);
+        if ($sid !== null) {
+            $claims['sid'] = $sid;
+        }
+        return Jwt::encode($claims);
+    }
+
+    /** A token bound to an existing device session (used when a new browser links). */
+    public static function tokenForSession(string $userId, string $sid): string
+    {
+        $days = (int) Config::get('TOKEN_DAYS', '30');
+        return Jwt::encode([
+            'sub' => $userId,
+            'sid' => $sid,
+            'iat' => time(),
+            'exp' => time() + 86400 * max(1, $days),
+        ]);
+    }
+
+    public static function currentSessionId(): ?string
+    {
+        return self::$sid;
+    }
+
+    /** Records this sign-in as a device. A failure here must never block a login. */
+    public static function startSession(string $userId): ?string
+    {
+        [$agent, $ip] = self::clientInfo();
+        try {
+            return Db::asOwner(function (PDO $pdo) use ($userId, $agent, $ip): string {
+                $st = $pdo->prepare('insert into sessions (user_id, user_agent, ip) values (:u, :a, :i) returning id');
+                $st->execute([':u' => $userId, ':a' => $agent, ':i' => $ip]);
+                return (string) $st->fetchColumn();
+            });
+        } catch (Throwable $e) {
+            return null;
+        }
+    }
+
+    /** @return array{0:string,1:string} user agent and client address */
+    public static function clientInfo(): array
+    {
+        $agent = (string) ($_SERVER['HTTP_USER_AGENT'] ?? '');
+        $ip = (string) ($_SERVER['HTTP_X_FORWARDED_FOR'] ?? ($_SERVER['REMOTE_ADDR'] ?? ''));
+        if (str_contains($ip, ',')) {
+            $ip = trim(explode(',', $ip)[0]);
+        }
+        return [mb_substr($agent, 0, 300), mb_substr($ip, 0, 60)];
+    }
+
+    private static function sessionAlive(string $sid): bool
+    {
+        try {
+            return Db::asOwner(function (PDO $pdo) use ($sid): bool {
+                $st = $pdo->prepare('select 1 from sessions where id = :id and revoked_at is null');
+                $st->execute([':id' => $sid]);
+                if ($st->fetchColumn() === false) {
+                    return false;
+                }
+                $up = $pdo->prepare("update sessions set last_seen_at = now()
+                                     where id = :id and last_seen_at < now() - interval '1 minute'");
+                $up->execute([':id' => $sid]);
+                return true;
+            });
+        } catch (Throwable $e) {
+            return true;   // never lock someone out because the session table hiccuped
+        }
     }
 
     /** Keeps a single leading + and digits only. */

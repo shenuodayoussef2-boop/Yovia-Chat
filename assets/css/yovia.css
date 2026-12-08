@@ -1004,3 +1004,9 @@ button.cam-badge:hover { background: var(--slate-2); }
 .pw-form .auth-field input:focus { outline: none; border-color: #333846; }
 .pw-form .auth-err { font-size: 12.5px; color: #f2a1a1; }
 .pw-form .btn { width: 100%; }
+
+/* device link code shown on a browser that wants to be linked */
+.auth-link-code {
+  font-size: 30px; letter-spacing: 6px; font-weight: 600; color: var(--gold);
+  direction: ltr; margin: 10px 0 6px;
+}

@@ -59,6 +59,12 @@ $routes = [
     ['POST',   '#^/api/calls$#',                                     'MiscController::logCall'],
     ['POST',   '#^/api/calls/signal$#',                              'MiscController::callSignalPost'],
     ['GET',    '#^/api/calls/signal$#',                              'MiscController::callSignalGet'],
+    ['POST',   '#^/api/devices/session$#',                           'DevicesController::session'],
+    ['GET',    '#^/api/devices$#',                                   'DevicesController::index'],
+    ['DELETE', '#^/api/devices/([0-9a-fA-F-]{36})$#',                'DevicesController::revoke'],
+    ['POST',   '#^/api/devices/link$#',                              'DevicesController::linkStart'],
+    ['GET',    '#^/api/devices/link/([A-Za-z0-9]{4,12})$#',          'DevicesController::linkStatus'],
+    ['POST',   '#^/api/devices/link/approve$#',                      'DevicesController::linkApprove'],
 ];
 
 foreach ($routes as [$routeMethod, $pattern, $handler]) {

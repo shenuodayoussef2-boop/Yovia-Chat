@@ -77,6 +77,13 @@
     login: function (body) { return request('POST', '/api/auth/login', body); },
     setPassword: function (body) { return request('POST', '/api/auth/set-password', body); },
     changePassword: function (body) { return request('POST', '/api/auth/change-password', body); },
+
+    deviceSession: function () { return request('POST', '/api/devices/session'); },
+    devices: function () { return request('GET', '/api/devices'); },
+    revokeDevice: function (id) { return request('DELETE', '/api/devices/' + id); },
+    startDeviceLink: function () { return request('POST', '/api/devices/link'); },
+    deviceLinkStatus: function (code) { return request('GET', '/api/devices/link/' + encodeURIComponent(code)); },
+    approveDeviceLink: function (code) { return request('POST', '/api/devices/link/approve', { code: code }); },
     me: function () { return request('GET', '/api/me'); },
     updateMe: function (body) { return request('PATCH', '/api/me', body); },
 
