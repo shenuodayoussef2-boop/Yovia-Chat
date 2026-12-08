@@ -12,7 +12,7 @@ final class Auth
         if (self::$user !== null) {
             return self::$user;
         }
-        $header = $_SERVER['HTTP_AUTHORIZATION'] ?? '';
+        $header = $_SERVER['HTTP_AUTHORIZATION'] ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? '';
         if (!preg_match('/^Bearer\s+(.+)$/i', trim($header), $match)) {
             Http::error(401, 'unauthorized', 'محتاج تسجل دخول الأول');
         }

@@ -1,0 +1,18 @@
+FROM php:8.3-apache
+
+RUN apt-get update && apt-get install -y --no-install-recommends libpq-dev libonig-dev curl \
+    && docker-php-ext-install pdo_pgsql mbstring \
+    && a2enmod rewrite headers \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN printf 'upload_max_filesize=4M\npost_max_size=5M\n' > /usr/local/etc/php/conf.d/uploads.ini
+
+COPY . /var/www/html
+COPY api/docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
+RUN chmod +x /usr/local/bin/docker-entrypoint.sh \
+    && printf '<Directory /var/www/html>\n  AllowOverride All\n  Require all granted\n</Directory>\n' > /etc/apache2/conf-available/yovia.conf \
+    && a2enconf yovia
+
+ENV PORT=80
+EXPOSE 80
+CMD ["docker-entrypoint.sh"]

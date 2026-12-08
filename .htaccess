@@ -1,0 +1,7 @@
+RewriteEngine On
+# Apache drops the Authorization header on rewritten requests unless we pass it on.
+RewriteCond %{HTTP:Authorization} .
+RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+# The API lives under /api and is served by the PHP front controller.
+RewriteCond %{REQUEST_URI} !^/api/public/index\.php$
+RewriteRule ^api/(.*)$ api/public/index.php [L,QSA]

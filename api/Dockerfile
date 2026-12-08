@@ -1,8 +1,8 @@
 FROM php:8.3-apache
 
-RUN docker-php-ext-install pdo_pgsql \
+RUN apt-get update && apt-get install -y --no-install-recommends libpq-dev libonig-dev curl \
+    && docker-php-ext-install pdo_pgsql mbstring \
     && a2enmod rewrite headers \
-    && apt-get update && apt-get install -y --no-install-recommends curl \
     && rm -rf /var/lib/apt/lists/*
 
 ENV APACHE_DOCUMENT_ROOT=/var/www/html/public
@@ -18,5 +18,5 @@ COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 RUN chmod +x /usr/local/bin/docker-entrypoint.sh
 
 ENV PORT=80
-EXPOSE 10000
+EXPOSE 80
 CMD ["docker-entrypoint.sh"]
