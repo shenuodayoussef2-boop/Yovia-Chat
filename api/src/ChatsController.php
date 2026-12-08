@@ -4,13 +4,43 @@ declare(strict_types=1);
 /** The chat list, opening a direct chat, creating a group, members, read state. */
 final class ChatsController
 {
+    /** Mutes or unmutes this chat for me only. */
+    public static function mute(string $conversationId): never
+    {
+        $me = Auth::user();
+        $body = Http::body();
+        $muted = !isset($body['muted']) || (bool) $body['muted'];
+        $until = null;
+        if ($muted) {
+            $duration = (string) ($body['duration'] ?? 'always');
+            $until = match ($duration) {
+                '8h' => gmdate('Y-m-d H:i:sP', time() + 8 * 3600),
+                '1w' => gmdate('Y-m-d H:i:sP', time() + 7 * 86400),
+                default => null,
+            };
+        }
+        $changed = Db::asUser($me['id'], function (PDO $pdo) use ($conversationId, $me, $muted, $until): bool {
+            $st = $pdo->prepare('update members set muted = :m, muted_until = cast(:u as timestamptz)
+                                 where conversation_id = :conv and user_id = :me');
+            $st->execute([
+                ':m' => $muted ? 'true' : 'false', ':u' => $until,
+                ':conv' => $conversationId, ':me' => $me['id'],
+            ]);
+            return $st->rowCount() > 0;
+        });
+        if (!$changed) {
+            Http::error(404, 'not_found', 'المحادثة دي مش موجودة');
+        }
+        Http::json(['muted' => $muted, 'muted_until' => $until]);
+    }
+
     public static function index(): never
     {
         $me = Auth::user();
         $chats = Db::asUser($me['id'], function (PDO $pdo) use ($me): array {
             $st = $pdo->prepare(
                 "select c.id, c.kind, c.title, c.photo_path, c.updated_at,
-                        me.last_read_at, me.muted,
+                        me.last_read_at, me.muted, me.muted_until,
                         case when c.kind = 'direct' then other.display_name else c.title end as display_name,
                         case when c.kind = 'direct' then other.avatar_path else c.photo_path end as display_avatar,
                         case when c.kind = 'direct' then other.id end as other_user_id,
@@ -47,6 +77,10 @@ final class ChatsController
 
         foreach ($chats as &$chat) {
             $chat['unread'] = (int) $chat['unread'];
+            // A mute that has run out no longer counts.
+            $chat['muted'] = (bool) $chat['muted']
+                && (empty($chat['muted_until']) || strtotime((string) $chat['muted_until']) > time());
+
             $chat['display_avatar_url'] = Storage::signedUrl($chat['display_avatar']);
             $chat['last_image_url'] = Storage::signedUrl($chat['last_image_path']);
         }
@@ -122,7 +156,7 @@ final class ChatsController
             // No phone numbers and no other people's read positions in a group:
             // each member only ever sees their own.
             $st = $pdo->prepare(
-                'select m.user_id, m.role, m.joined_at, m.muted,
+                'select m.user_id, m.role, m.joined_at, m.muted, m.muted_until,
                         case when m.user_id = :me then m.last_read_at end as last_read_at,
                         p.display_name, p.avatar_path, p.is_assistant
                  from members m join profiles p on p.id = m.user_id

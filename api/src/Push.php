@@ -112,6 +112,7 @@ final class Push
              from push_subscriptions s
              join members m on m.user_id = s.user_id
              where m.conversation_id = :conv and s.user_id <> :sender
+               and (m.muted = false or (m.muted_until is not null and m.muted_until <= now()))
              limit 10'
         );
         $st->execute([':conv' => $conversationId, ':sender' => $senderId]);
