@@ -17,6 +17,6 @@ RUN printf '<Directory /var/www/html/public>\n  AllowOverride All\n  Require all
 COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 RUN chmod +x /usr/local/bin/docker-entrypoint.sh
 
-ENV PORT=10000
+ENV PORT=80
 EXPOSE 10000
 CMD ["docker-entrypoint.sh"]
