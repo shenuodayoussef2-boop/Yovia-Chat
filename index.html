@@ -6,6 +6,12 @@
 <title>يوفيا شات</title>
 <meta name="description" content="يوفيا شات - مسنجر بهوية يوفيا الداكنة">
 <meta name="theme-color" content="#0d0e12">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="يوفيا">
 <link rel="icon" href="assets/img/logo.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -457,6 +463,18 @@
           <div class="auth-err" id="auth-err" hidden></div>
           <button class="btn btn-block" type="button" id="auth-send">ابعت الكود</button>
           <div class="auth-note">مفيش رسايل SMS حقيقية لسه، فالكود بيظهر على الشاشة بدل ما يتبعت.</div>
+          <button class="link link-center" type="button" id="auth-server-toggle">ربط السيرفر</button>
+          <div class="auth-server" id="auth-server" hidden>
+            <div class="auth-field">
+              <input id="api-url" type="url" dir="ltr" autocomplete="off" spellcheck="false" placeholder="https://yovia-api.onrender.com" aria-label="رابط السيرفر">
+            </div>
+            <div class="auth-field">
+              <input id="api-password" type="password" autocomplete="current-password" placeholder="الباسورد" aria-label="الباسورد">
+            </div>
+            <div class="auth-err" id="api-err" hidden></div>
+            <button class="btn btn-block" type="button" id="api-connect">دخول بالسيرفر</button>
+            <div class="auth-note">لو الرقم ده جديد هيتعمل حساب جديد أوتوماتيك. الباسورد بيروح للسيرفر بتاعك بس.</div>
+          </div>
         </div>
 
         <div class="auth-step" id="auth-code-step" hidden>
@@ -498,6 +516,8 @@
   </div>
 </div>
 
+<script src="assets/js/push.js"></script>
+<script src="assets/js/api.js"></script>
 <script src="assets/js/app.js"></script>
 </body>
 </html>

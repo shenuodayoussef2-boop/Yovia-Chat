@@ -75,6 +75,16 @@ final class MessagesController
         $message['sender_name'] = $me['display_name'];
         $message['image_url'] = Storage::signedUrl($message['image_path']);
 
+        // Wake the other side's phones. Fire and forget: a slow push service
+        // must never hold up the message itself.
+        try {
+            Db::asOwner(function (PDO $pdo) use ($conversationId, $me): void {
+                Push::notifyConversation($pdo, $conversationId, (string) $me['id']);
+            });
+        } catch (Throwable $e) {
+            error_log('yovia: push notify failed: ' . $e->getMessage());
+        }
+
         $reply = null;
         try {
             $reply = Db::asOwner(function (PDO $pdo) use ($conversationId, $me, $text): ?array {

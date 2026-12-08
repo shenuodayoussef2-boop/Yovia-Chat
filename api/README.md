@@ -55,12 +55,23 @@ docker run -p 8080:80 --env-file api/.env yovia-api
 | `POST /api/chats/{id}/images` | رفع صورة (multipart `file`) وإرسالها |
 | `GET /api/statuses` · `POST /api/statuses` · `DELETE /api/statuses/{id}` | الحالات |
 | `GET /api/calls` · `POST /api/calls` | سجل المكالمات |
+| `GET /api/push/key` | المفتاح العام لـ VAPID (بدون تسجيل دخول) |
+| `POST /api/push/subscribe` · `DELETE /api/push/subscribe` | تسجيل/إلغاء اشتراك إشعارات المتصفح |
+| `POST /api/push/test` | يبعت تنبيه تجريبي لأجهزتك |
 
 كل المسارات ما عدا `health` و`register` و`login` محتاجة `Authorization: Bearer <token>`.
 
 ## ردود يوفيا
 
 `src/Assistant.php` فيه ردود جاهزة (مش موديل ذكاء اصطناعي) عشان المحادثة المباشرة مع يوفيا تشتغل من الأول للآخر. بيتكتبوا باتصال الـ owner لأن RLS بيمنع أي عميل يبعت باسم يوفيا. لما نوصّل موديل حقيقي، الدالة `reply()` بس هي اللي تتغير.
+
+## الإشعارات (Web Push)
+
+1. ولّد المفاتيح: `php api/bin/vapid-keys.php` وحط التلات سطور في `api/.env` (أو متغيرات البيئة على Render).
+2. شغّل `supabase/003_push.sql` في نفس مشروع Supabase.
+3. الاشتراك بيتم من التطبيق نفسه بعد تسجيل الدخول (المتصفح بيطلب الإذن مرة واحدة).
+
+الإشعار بيتبعت فاضي (تنبيه بس) والـ service worker بيسأل الـ API مين اللي كتب، عشان مفيش تشفير رسايل في PHP. اللي اتبعت فعلاً: التوقيع ES256 والاشتراك؛ إرسال إشعار حقيقي على جهاز لسه ما اتجربش من عندنا.
 
 ## اللي لسه ناقص
 

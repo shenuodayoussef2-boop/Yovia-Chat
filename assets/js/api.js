@@ -1,0 +1,109 @@
+/* Yovia Chat - API client for the PHP backend (api/ in this repo).
+   Nothing here runs unless a server URL is set, so the localStorage demo keeps
+   working exactly as before. */
+
+(function () {
+  'use strict';
+
+  var BASE_KEY = 'yovia-chat:api-base';
+  var TOKEN_KEY = 'yovia-chat:api-token';
+  var YOVIA_ID = '00000000-0000-4000-8000-000000000001';
+
+  function read(key) {
+    try { return localStorage.getItem(key) || ''; } catch (err) { return ''; }
+  }
+
+  function write(key, value) {
+    try {
+      if (value) localStorage.setItem(key, value);
+      else localStorage.removeItem(key);
+    } catch (err) { /* private mode: the session just won't survive a reload */ }
+  }
+
+  function base() {
+    var stored = read(BASE_KEY);
+    var fallback = (typeof window !== 'undefined' && window.YOVIA_API_URL) || '';
+    return String(stored || fallback).replace(/\/+$/, '');
+  }
+
+  function setBase(url) {
+    write(BASE_KEY, String(url || '').trim().replace(/\/+$/, ''));
+  }
+
+  function token() { return read(TOKEN_KEY); }
+  function setToken(value) { write(TOKEN_KEY, value || ''); }
+  function configured() { return base() !== ''; }
+
+  function request(method, path, body) {
+    var headers = {};
+    var current = token();
+    if (current) headers.Authorization = 'Bearer ' + current;
+
+    var init = { method: method, headers: headers };
+    if (body instanceof FormData) {
+      init.body = body;
+    } else if (body !== undefined) {
+      headers['Content-Type'] = 'application/json';
+      init.body = JSON.stringify(body);
+    }
+
+    return fetch(base() + path, init).then(function (res) {
+      return res.text().then(function (text) {
+        var data = null;
+        if (text) {
+          try { data = JSON.parse(text); } catch (err) { data = null; }
+        }
+        if (!res.ok) {
+          var message = (data && data.error && data.error.message) || ('السيرفر رد بـ ' + res.status);
+          var error = new Error(message);
+          error.status = res.status;
+          error.code = (data && data.error && data.error.code) || null;
+          throw error;
+        }
+        return data;
+      });
+    });
+  }
+
+  window.YoviaApi = {
+    YOVIA_ID: YOVIA_ID,
+    base: base,
+    setBase: setBase,
+    token: token,
+    setToken: setToken,
+    configured: configured,
+
+    register: function (body) { return request('POST', '/api/auth/register', body); },
+    login: function (body) { return request('POST', '/api/auth/login', body); },
+    me: function () { return request('GET', '/api/me'); },
+    updateMe: function (body) { return request('PATCH', '/api/me', body); },
+
+    users: function (query) {
+      return request('GET', '/api/users?q=' + encodeURIComponent(query || ''));
+    },
+
+    chats: function () { return request('GET', '/api/chats'); },
+    chat: function (id) { return request('GET', '/api/chats/' + id); },
+    openDirect: function (userId) { return request('POST', '/api/chats/direct', { user_id: userId }); },
+    createGroup: function (body) { return request('POST', '/api/chats/group', body); },
+    markRead: function (id) { return request('POST', '/api/chats/' + id + '/read'); },
+
+    messages: function (id) { return request('GET', '/api/chats/' + id + '/messages'); },
+    send: function (id, body) { return request('POST', '/api/chats/' + id + '/messages', body); },
+    sendImage: function (id, file, text) {
+      var form = new FormData();
+      form.append('file', file);
+      if (text) form.append('body', text);
+      return request('POST', '/api/chats/' + id + '/images', form);
+    },
+
+    statuses: function () { return request('GET', '/api/statuses'); },
+    postStatus: function (body) { return request('POST', '/api/statuses', body); },
+    deleteStatus: function (id) { return request('DELETE', '/api/statuses/' + id); },
+
+    calls: function () { return request('GET', '/api/calls'); },
+    logCall: function (body) { return request('POST', '/api/calls', body); },
+
+    health: function () { return request('GET', '/api/health'); }
+  };
+})();

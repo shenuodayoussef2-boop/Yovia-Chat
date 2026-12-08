@@ -24,6 +24,7 @@
         var parsed = JSON.parse(raw);
         if (parsed && Array.isArray(parsed.conversations)) {
           return {
+            demoConversations: Array.isArray(parsed.demoConversations) ? parsed.demoConversations : [],
             conversations: parsed.conversations,
             statuses: Array.isArray(parsed.statuses) ? parsed.statuses : [],
             calls: Array.isArray(parsed.calls) ? parsed.calls : [],
@@ -162,7 +163,7 @@
 
   function membersLabel(conv) {
     var n = (conv.members || []).length;
-    return n + ' أعضاء';
+    return n ? n + ' أعضاء' : 'جروب';
   }
 
   function groupAvatar(el) {
@@ -182,7 +183,7 @@
       return;
     }
     if (conv.isGroup) { groupAvatar(el); return; }
-    if (conv.id === ASSISTANT_ID) {
+    if (conv.id === ASSISTANT_ID || conv.assistant) {
       el.classList.add('avatar-mark');
       var img = document.createElement('img');
       img.src = 'assets/img/logo.svg';
@@ -296,7 +297,7 @@
   function renderThread(conv) {
     threadName.textContent = conv.name;
     threadStatus.textContent = conv.isGroup ? membersLabel(conv)
-      : (conv.id === ASSISTANT_ID ? 'متصل دلوقتي' : 'آخر ظهور قريب');
+      : ((conv.id === ASSISTANT_ID || conv.assistant) ? 'متصل دلوقتي' : 'آخر ظهور قريب');
     threadAvatar.className = 'avatar avatar-xs';
     paintAvatar(threadAvatar, conv);
 
@@ -305,7 +306,7 @@
     if (!conv.messages.length) {
       var hint = document.createElement('div');
       hint.className = 'thread-hint';
-      hint.textContent = conv.id === ASSISTANT_ID
+      hint.textContent = (conv.id === ASSISTANT_ID || conv.assistant)
         ? 'دي أول محادثة بينك وبين يوفيا. اكتب رسالة وابدأ.'
         : 'مفيش رسايل في المحادثة دي لسه.';
       threadEl.appendChild(hint);
@@ -375,6 +376,21 @@
   function send(text) {
     var conv = find(currentId);
     if (!conv || !text) return;
+
+    if (server.on && conv.server) {
+      addMessage(conv, text, 'out');
+      conv.unread = 0;
+      renderThread(conv);
+      scrollThread();
+      renderList();
+      YoviaApi.send(conv.id, { body: text }).then(function () {
+        return loadMessages(conv, true);
+      }).catch(function () {
+        toast('السيرفر مش راضي يستقبل الرسالة، محفوظة عندك بس');
+      });
+      return;
+    }
+
     addMessage(conv, text, 'out');
     conv.unread = 0;
     renderThread(conv);
@@ -465,6 +481,15 @@
     renderThread(conv);
     scrollThread();
     renderList();
+    if (server.on && conv.server) {
+      if (!conv.loaded) loadMessages(conv).catch(function () {});
+      if (!conv.members) {
+        YoviaApi.chat(conv.id).then(function (res) {
+          conv.members = ((res && res.members) || []).map(function (m) { return m.display_name || 'عضو'; });
+          if (currentId === conv.id) renderThread(conv);
+        }).catch(function () {});
+      }
+    }
   }
 
   function route() {
@@ -1561,6 +1586,166 @@
     closeLightbox();
   });
 
+
+  /* ================= server mode: the PHP API (api/) ================= */
+  /* Everything below is inactive until a server URL and a token exist, so the
+     localStorage demo above keeps working exactly as it did. */
+
+  var server = { on: false, user: null, timer: null };
+
+  function apiReady() { return typeof window.YoviaApi !== 'undefined'; }
+
+  function convFromChat(chat) {
+    var conv = find(chat.id) || { id: chat.id, messages: [] };
+    conv.name = chat.display_name || chat.title || 'محادثة';
+    conv.isGroup = chat.kind === 'group';
+    conv.photo = chat.display_avatar_url || null;
+    conv.unread = Number(chat.unread || 0);
+    conv.updatedAt = Date.parse(chat.last_at || chat.updated_at) || conv.updatedAt || Date.now();
+    conv.server = true;
+    conv.assistant = chat.other_user_id === YoviaApi.YOVIA_ID;
+    if (!conv.messages.length && (chat.last_body || chat.last_image_path)) {
+      conv.messages = [{
+        id: 'last-' + chat.id,
+        text: chat.last_body || '',
+        dir: (server.user && chat.last_sender_id === server.user.id) ? 'out' : 'in',
+        ts: conv.updatedAt,
+        image: chat.last_image_url || null,
+        sender: null
+      }];
+    }
+    return conv;
+  }
+
+  function hydrate() {
+    return YoviaApi.chats().then(function (res) {
+      var chats = (res && res.chats) || [];
+      var local = state.conversations.filter(function (c) { return !c.server; });
+      if (local.length) state.demoConversations = local;
+      state.conversations = chats.map(convFromChat);
+      server.on = true;
+      save();
+      renderList();
+      return chats;
+    });
+  }
+
+  function loadMessages(conv, quiet) {
+    return YoviaApi.messages(conv.id).then(function (res) {
+      var mine = server.user ? server.user.id : null;
+      conv.messages = ((res && res.messages) || []).map(function (m) {
+        return {
+          id: m.id,
+          text: m.body || '',
+          dir: m.sender_id === mine ? 'out' : 'in',
+          ts: Date.parse(m.created_at) || Date.now(),
+          sender: m.is_assistant ? ASSISTANT_NAME : (m.sender_name || null),
+          image: m.image_url || null
+        };
+      });
+      conv.loaded = true;
+      if (conv.messages.length) conv.updatedAt = conv.messages[conv.messages.length - 1].ts;
+      save();
+      if (currentId === conv.id) {
+        renderThread(conv);
+        if (!quiet) scrollThread();
+      }
+      renderList();
+    }).catch(function (err) {
+      if (!quiet) toast(err.message || 'مش قادر أجيب الرسايل');
+      throw err;
+    });
+  }
+
+  function connectServer() {
+    var urlEl = document.getElementById('api-url');
+    var passEl = document.getElementById('api-password');
+    var errEl = document.getElementById('api-err');
+    var url = (urlEl.value || '').trim();
+    var pass = passEl.value || '';
+
+    function fail(msg) { errEl.textContent = msg; errEl.hidden = false; }
+    errEl.hidden = true;
+
+    if (!apiReady()) { fail('مكتبة الاتصال مش محمّلة'); return; }
+    if (!url) { fail('اكتب رابط السيرفر الأول'); return; }
+    if (digitsOf(authPhone.value).length < 8) { fail('اكتب رقم موبايل صح'); return; }
+    if (pass.length < 6) { fail('الباسورد لازم 6 حروف على الأقل'); return; }
+
+    var phone = '+' + digitsOf(authCc.value) + digitsOf(authPhone.value);
+    YoviaApi.setBase(url);
+
+    YoviaApi.login({ phone: phone, password: pass }).catch(function (err) {
+      if (err.status === 401) {
+        return YoviaApi.register({ phone: phone, password: pass, display_name: phone });
+      }
+      throw err;
+    }).then(function (res) {
+      YoviaApi.setToken(res.token);
+      server.user = res.user;
+      return hydrate();
+    }).then(function () {
+      state.session = { phone: phone, at: Date.now(), server: true };
+      save();
+      auth.hidden = true;
+      toast('متوصل بالسيرفر');
+      startServerPoll();
+      if (window.YoviaPush) window.YoviaPush.enable({ token: YoviaApi.token(), base: YoviaApi.base() });
+      route();
+    }).catch(function (err) {
+      YoviaApi.setToken('');
+      fail(err.message || 'مش قادر أوصل للسيرفر');
+    });
+  }
+
+  function startServerPoll() {
+    if (server.timer) clearInterval(server.timer);
+    server.timer = setInterval(function () {
+      if (!server.on || document.hidden) return;
+      var conv = currentId ? find(currentId) : null;
+      if (conv && conv.server) loadMessages(conv, true).catch(function () {});
+    }, 6000);
+  }
+
+  function bootServer() {
+    var toggle = document.getElementById('auth-server-toggle');
+    var panel = document.getElementById('auth-server');
+    if (toggle && panel) {
+      toggle.addEventListener('click', function () {
+        panel.hidden = !panel.hidden;
+        if (!panel.hidden) {
+          document.getElementById('api-url').value = YoviaApi.base() || '';
+          document.getElementById('api-url').focus();
+        }
+      });
+    }
+    var connect = document.getElementById('api-connect');
+    if (connect) connect.addEventListener('click', connectServer);
+
+    if (!apiReady() || !YoviaApi.configured() || !YoviaApi.token()) {
+      if (!state.conversations.length && state.demoConversations && state.demoConversations.length) {
+        state.conversations = state.demoConversations;
+        save();
+        renderList();
+      }
+      return;
+    }
+
+    YoviaApi.me().then(function (res) {
+      server.user = res.user;
+      return hydrate();
+    }).then(function () {
+      server.on = true;
+      if (state.session) auth.hidden = true;
+      startServerPoll();
+      if (window.YoviaPush) window.YoviaPush.enable({ token: YoviaApi.token(), base: YoviaApi.base(), quiet: true });
+      var conv = currentId ? find(currentId) : null;
+      if (conv && conv.server) loadMessages(conv).catch(function () {});
+    }).catch(function () {
+      server.on = false;
+    });
+  }
+
   /* public hook for a future backend: YoviaChat.receive({name, text}) */
   window.YoviaChat = {
     receive: receive,
@@ -1591,6 +1776,7 @@
     }
   };
 
+  bootServer();
   route();
   if (!state.session) showAuth();
 })();

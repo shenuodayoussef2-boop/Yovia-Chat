@@ -959,3 +959,6 @@ button.cam-badge:hover { background: var(--slate-2); }
   cursor: pointer;
 }
 .lightbox-close svg { width: 18px; height: 18px; }
+
+.auth-server { display: grid; gap: 10px; margin-top: 14px; }
+.auth-server[hidden] { display: none; }

@@ -49,6 +49,10 @@ $routes = [
     ['GET',    '#^/api/statuses$#',                                  'MiscController::statuses'],
     ['POST',   '#^/api/statuses$#',                                  'MiscController::postStatus'],
     ['DELETE', '#^/api/statuses/([0-9a-fA-F-]{36})$#',               'MiscController::deleteStatus'],
+    ['GET',    '#^/api/push/key$#',                                  'PushController::key'],
+    ['POST',   '#^/api/push/subscribe$#',                            'PushController::subscribe'],
+    ['DELETE', '#^/api/push/subscribe$#',                            'PushController::unsubscribe'],
+    ['POST',   '#^/api/push/test$#',                                 'PushController::test'],
     ['GET',    '#^/api/calls$#',                                     'MiscController::calls'],
     ['POST',   '#^/api/calls$#',                                     'MiscController::logCall'],
 ];
