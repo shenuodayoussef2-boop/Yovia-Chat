@@ -1247,3 +1247,9 @@ body #status-views-sheet { z-index: 55; }
 /* muted chat marker in the list */
 .chat-muted { display: inline-flex; width: 15px; height: 15px; color: var(--muted, #93a0b8); margin-top: 3px; }
 .chat-muted svg { width: 100%; height: 100%; }
+
+/* archived chats live behind one row in the list */
+.archived-row { background: rgba(255,255,255,.03); }
+.archived-icon { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center;
+  background: rgba(255,255,255,.06); color: var(--muted, #93a0b8); flex: none; }
+.archived-icon svg { width: 21px; height: 21px; }

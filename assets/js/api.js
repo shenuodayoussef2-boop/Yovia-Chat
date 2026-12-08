@@ -134,6 +134,7 @@
     deleteSticker: function (id) { return request('DELETE', '/api/stickers/' + id); },
     statusUnreact: function (id) { return request('DELETE', '/api/statuses/' + id + '/react'); },
     muteChat: function (id, body) { return request('POST', '/api/chats/' + id + '/mute', body || {}); },
+    archiveChat: function (id, body) { return request('POST', '/api/chats/' + id + '/archive', body || {}); },
     gifState: function () { return request('GET', '/api/gifs/state'); },
     gifTrending: function () { return request('GET', '/api/gifs/trending'); },
     gifSearch: function (q) { return request('GET', '/api/gifs/search?q=' + encodeURIComponent(q)); },

@@ -232,9 +232,13 @@
       });
     }
 
+    var archivedCount = convs.filter(function (c) { return c.archived; }).length;
+    convs = convs.filter(function (c) { return state.showArchived ? c.archived : !c.archived; });
+    var archivedRow = !q && (archivedCount > 0 || state.showArchived);
+
     listEl.innerHTML = '';
 
-    if (!convs.length) {
+    if (!convs.length && !archivedRow) {
       listEl.hidden = true;
       emptyEl.hidden = false;
       if (q) {
@@ -251,6 +255,36 @@
 
     emptyEl.hidden = true;
     listEl.hidden = false;
+
+    if (archivedRow) {
+      var archLi = document.createElement('li');
+      archLi.className = 'chat-row archived-row';
+      archLi.setAttribute('role', 'button');
+      archLi.tabIndex = 0;
+      var archIcon = document.createElement('span');
+      archIcon.className = 'archived-icon';
+      archIcon.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 7.5h17v3h-17z"/><path d="M5 10.5V20h14v-9.5"/><path d="M9.8 14h4.4"/></svg>';
+      archLi.appendChild(archIcon);
+      var archMain = document.createElement('div');
+      archMain.className = 'chat-main';
+      var archName = document.createElement('div');
+      archName.className = 'chat-name';
+      archName.textContent = state.showArchived ? 'رجوع للمحادثات' : 'المؤرشفة';
+      archMain.appendChild(archName);
+      archLi.appendChild(archMain);
+      var archEnd = document.createElement('div');
+      archEnd.className = 'chat-end';
+      var archCount = document.createElement('span');
+      archCount.className = 'chat-time';
+      archCount.textContent = String(archivedCount);
+      archEnd.appendChild(archCount);
+      archLi.appendChild(archEnd);
+      archLi.addEventListener('click', function () {
+        state.showArchived = !state.showArchived;
+        renderList();
+      });
+      listEl.appendChild(archLi);
+    }
 
     convs.forEach(function (conv) {
       var li = document.createElement('li');
@@ -1290,6 +1324,11 @@
     });
     var unmuteRow = document.getElementById('chat-unmute');
     if (unmuteRow) { unmuteRow.hidden = !muted; }
+    var archived = !!(conv && conv.archived);
+    var archiveRow = document.getElementById('chat-archive');
+    if (archiveRow) { archiveRow.hidden = archived; }
+    var unarchiveRow = document.getElementById('chat-unarchive');
+    if (unarchiveRow) { unarchiveRow.hidden = !archived; }
     chatMenu.hidden = false;
   });
 
@@ -2902,9 +2941,11 @@
       if (!conv) {
         var fresh = convFromChat(chat);
         fresh.muted = !!chat.muted;
+        fresh.archived = !!chat.archived;
         return fresh;
       }
       conv.muted = !!chat.muted;
+      conv.archived = !!chat.archived;
       conv.name = chat.display_name || chat.title || conv.name;
       conv.isGroup = chat.kind === 'group';
       conv.photo = chat.display_avatar_url || null;
@@ -3043,6 +3084,29 @@
     document.getElementById('msg-cancel').addEventListener('click', closeMsgMenu);
     msgMenu.addEventListener('click', function (event) { if (event.target === msgMenu) closeMsgMenu(); });
   }
+
+  function setChatArchived(archived) {
+    var conv = find(currentId);
+    if (!conv || !conv.server) { toast('الأرشفة بتحتاج تكون متوصل بالحساب'); return; }
+    YoviaApi.archiveChat(conv.id, { archived: archived }).then(function (res) {
+      conv.archived = !!(res && res.archived);
+      if (chatMenu) { chatMenu.hidden = true; }
+      renderList();
+      toast(conv.archived ? 'المحادثة اتأرشفت' : 'الأرشفة اتلغت');
+    }).catch(function (e) {
+      toast((e && e.message) ? e.message : 'مش قادر أأرشف دلوقتي');
+    });
+  }
+
+  [['chat-archive', true], ['chat-unarchive', false]].forEach(function (pair) {
+    var el = document.getElementById(pair[0]);
+    if (el) {
+      el.addEventListener('click', function (event) {
+        event.preventDefault();
+        setChatArchived(pair[1]);
+      });
+    }
+  });
 
   function setChatMuted(body) {
     var conv = find(currentId);
