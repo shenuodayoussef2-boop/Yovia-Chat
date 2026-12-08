@@ -1253,3 +1253,7 @@ body #status-views-sheet { z-index: 55; }
 .archived-icon { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center;
   background: rgba(255,255,255,.06); color: var(--muted, #93a0b8); flex: none; }
 .archived-icon svg { width: 21px; height: 21px; }
+
+/* chat menu: one group per kind of action, separated by a line */
+.menu-divider { height: 1px; background: rgba(255,255,255,.09); margin: 8px 4px; }
+.menu-cancel { margin-top: 8px; }

@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/yovia.css?v=32">
+<link rel="stylesheet" href="assets/css/yovia.css?v=33">
 </head>
 <body>
 
@@ -415,13 +415,18 @@
       <div class="sheet-card" role="dialog" aria-label="خيارات المحادثة">
         <div class="sheet-grab"></div>
         <div class="sheet-body">
-          <div class="rows">
+          <div class="rows menu-group">
             <button class="row" type="button" id="chat-archive">
               <span class="row-txt"><span class="row-title">أرشفة المحادثة</span><span class="row-sub">تختفي من القايمة، وترجعها من «المؤرشفة»</span></span>
             </button>
             <button class="row" type="button" id="chat-unarchive" hidden>
               <span class="row-txt"><span class="row-title">إلغاء الأرشفة</span><span class="row-sub">ترجع للقايمة الأساسية</span></span>
             </button>
+          </div>
+
+          <div class="menu-divider"></div>
+
+          <div class="rows menu-group">
             <button class="row" type="button" id="chat-mute-8h">
               <span class="row-txt"><span class="row-title">اكتم 8 ساعات</span><span class="row-sub">الإشعارات هتتوقف 8 ساعات</span></span>
             </button>
@@ -434,9 +439,17 @@
             <button class="row" type="button" id="chat-unmute" hidden>
               <span class="row-txt"><span class="row-title">إلغاء الكتم</span><span class="row-sub">الإشعارات هترجع زي الأول</span></span>
             </button>
+          </div>
+
+          <div class="menu-divider"></div>
+
+          <div class="rows menu-group">
             <button class="row danger" type="button" id="chat-clear">
               <span class="row-txt"><span class="row-title">امسح المحادثة عندي</span><span class="row-sub">هتتمسح من عندك بس، الطرف التاني هيفضل شايفها</span></span>
             </button>
+          </div>
+
+          <div class="rows menu-group menu-cancel">
             <button class="row" type="button" id="chat-menu-cancel">
               <span class="row-txt"><span class="row-title">إلغاء</span></span>
             </button>
@@ -729,9 +742,9 @@
 </div>
 
 <script>window.YOVIA_API_URL = window.location.origin;</script>
-<script src="assets/js/push.js?v=32"></script>
-<script src="assets/js/qrcode.js?v=32"></script>
-    <script src="assets/js/api.js?v=32"></script>
-<script src="assets/js/app.js?v=32"></script>
+<script src="assets/js/push.js?v=33"></script>
+<script src="assets/js/qrcode.js?v=33"></script>
+    <script src="assets/js/api.js?v=33"></script>
+<script src="assets/js/app.js?v=33"></script>
 </body>
 </html>
