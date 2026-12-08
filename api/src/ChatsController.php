@@ -120,6 +120,14 @@ final class ChatsController
             Http::error(422, 'self_chat', 'مش هتقدر تفتح محادثة مع نفسك');
         }
 
+        Db::asUser($me['id'], function (PDO $pdo) use ($other, $me): void {
+            $st = $pdo->prepare('select public.blocked_between(:me, :other)');
+            $st->execute([':me' => $me['id'], ':other' => $other]);
+            if ($st->fetchColumn() === true) {
+                Http::error(403, 'blocked', 'مش هتقدر تفتح محادثة مع الشخص ده');
+            }
+        });
+
         $id = Db::asUser($me['id'], function (PDO $pdo) use ($other): ?string {
             $st = $pdo->prepare('select public.start_direct(:other) as id');
             $st->execute([':other' => $other]);

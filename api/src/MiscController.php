@@ -118,10 +118,11 @@ final class MiscController
                  from statuses s join profiles p on p.id = s.user_id
                  where s.expires_at > now()
                    and (s.user_id = :me or public.shares_conversation(s.user_id))
+                   and not public.blocked_between(s.user_id, :me_block)
                  order by s.created_at desc
                  limit 100'
             );
-            $st->execute([':me' => $me['id'], ':me_views' => $me['id']]);
+            $st->execute([':me' => $me['id'], ':me_views' => $me['id'], ':me_block' => $me['id']]);
             return $st->fetchAll();
         });
 
@@ -466,6 +467,16 @@ final class MiscController
         $outcome = (string) ($body['outcome'] ?? 'unavailable');
         if (!in_array($outcome, ['unavailable', 'missed', 'answered', 'declined'], true)) {
             $outcome = 'unavailable';
+        }
+
+        if ($callee !== null) {
+            Db::asUser($me['id'], function (PDO $pdo) use ($me, $callee): void {
+                $st = $pdo->prepare('select public.blocked_between(:me, :other)');
+                $st->execute([':me' => $me['id'], ':other' => $callee]);
+                if ($st->fetchColumn() === true) {
+                    Http::error(403, 'blocked', 'مش هتقدر تكلم الشخص ده');
+                }
+            });
         }
 
         $row = Db::asUser($me['id'], function (PDO $pdo) use ($me, $callee, $conversation, $outcome): array {

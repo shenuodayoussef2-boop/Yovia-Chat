@@ -133,6 +133,7 @@ final class MessagesController
 
         $message = Db::asUser($me['id'], function (PDO $pdo) use ($conversationId, $me, $text, $image, $replyTo, $stickerId): array {
             Guard::member($pdo, $conversationId);
+            Guard::notBlocked($pdo, $conversationId, $me['id']);
             if ($replyTo !== null) {
                 self::assertReplyTarget($pdo, $conversationId, $replyTo);
             }
@@ -211,8 +212,9 @@ final class MessagesController
 
         $replyTo = isset($_POST['reply_to_id']) && $_POST['reply_to_id'] !== '' ? (string) $_POST['reply_to_id'] : null;
 
-        Db::asUser($me['id'], function (PDO $pdo) use ($conversationId, $replyTo): void {
+        Db::asUser($me['id'], function (PDO $pdo) use ($conversationId, $replyTo, $me): void {
             Guard::member($pdo, $conversationId);
+            Guard::notBlocked($pdo, $conversationId, $me['id']);
             if ($replyTo !== null) {
                 self::assertReplyTarget($pdo, $conversationId, $replyTo);
             }

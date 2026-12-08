@@ -183,8 +183,9 @@ final class GifController
             Http::error(422, 'bad_gif', 'الـ GIF ده مش معروف');
         }
 
-        Db::asUser($me['id'], function (PDO $pdo) use ($conversationId): void {
+        Db::asUser($me['id'], function (PDO $pdo) use ($conversationId, $me): void {
             Guard::member($pdo, $conversationId);
+            Guard::notBlocked($pdo, $conversationId, $me['id']);
         });
 
         $detail = self::giphy('gifs/' . $gifId, []);
