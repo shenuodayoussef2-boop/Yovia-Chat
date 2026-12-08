@@ -619,25 +619,31 @@
         rowHtml('الرقم', '<span dir="ltr">' + myPhone + '</span>') +
         rowHtml('اسم المستخدم', myUser ? '<span dir="ltr">@' + myUser + '</span>' : 'لسه مفيش') +
         '</div></div>' +
-        '<div class="detail-note">اسم المستخدم بيتغير من الزرار اللي فوق. تغيير الباسورد لسه مش متاح من جوه التطبيق.</div>';
+        '<div class="detail-note">اسم المستخدم بيتغير من الزرار اللي فوق.</div>' +
+        '<div class="list-section"><div class="rows">' +
+        rowHtml('تغيير الباسورد', 'اكتب الباسورد الحالي، وبعدين الجديد مرتين') +
+        '</div></div>' +
+        '<div class="pw-form">' +
+        '<div class="auth-field"><input id="pw-current" type="password" autocomplete="current-password" placeholder="الباسورد الحالي" aria-label="الباسورد الحالي"></div>' +
+        '<div class="auth-field"><input id="pw-new" type="password" autocomplete="new-password" placeholder="الباسورد الجديد (8 حروف على الأقل)" aria-label="الباسورد الجديد"></div>' +
+        '<div class="auth-field"><input id="pw-new2" type="password" autocomplete="new-password" placeholder="تأكيد الباسورد الجديد" aria-label="تأكيد الباسورد الجديد"></div>' +
+        '<div class="auth-err" id="pw-err" hidden></div>' +
+        '<button class="btn btn-block" type="button" id="pw-save">غيّر الباسورد</button>' +
+        '</div>';
 
     } else if (key === 'privacy') {
       html = '<div class="list-section"><div class="rows">' +
-        '<div class="row"><span class="row-txt"><span class="row-title">آخر ظهور</span>' +
-        '<span class="row-sub">الناس تشوف آخر مرة فتحت فيها التطبيق</span></span>' +
-        '<span class="row-end">' + switchHtml('lastSeen', s.lastSeen) + '</span></div>' +
-        '<div class="row"><span class="row-txt"><span class="row-title">علامة القراءة</span>' +
-        '<span class="row-sub">تظهر علامتين لما تقرا الرسالة</span></span>' +
-        '<span class="row-end">' + switchHtml('readReceipts', s.readReceipts) + '</span></div>' +
+        rowHtml('آخر ظهور', 'مش بيتشاف من حد دلوقتي') +
+        rowHtml('علامة القراءة', 'مش بتتبعت لحد دلوقتي') +
         '</div></div>' +
-        '<div class="detail-note">الإعدادات دي محفوظة على الجهاز ده بس لحد ما يبقى فيه سيرفر.</div>';
+        '<div class="detail-note">التطبيق مش بيبعت آخر ظهور ولا علامات قراءة لأي حد. التحكم فيهم وتسجيلهم على السيرفر لسه مش مبني.</div>';
 
     } else if (key === 'notifications') {
-      html = '<div class="list-section"><div class="rows">' +
-        '<div class="row"><span class="row-txt"><span class="row-title">كتم الإشعارات</span>' +
-        '<span class="row-sub">مش هتظهر رسالة تنبيه لما رسالة توصل</span></span>' +
-        '<span class="row-end">' + switchHtml('muted', s.muted) + '</span></div>' +
-        '</div></div>';
+      html = '<div class="list-section"><div class="rows" id="push-rows">' +
+        rowHtml('إشعارات الرسايل', 'بنجهز الحالة…') +
+        '</div></div>' +
+        '<div class="detail-note" id="push-note" hidden></div>';
+      setTimeout(fillPushBox, 0);
 
     } else if (key === 'storage') {
       html = '<div class="list-section"><div class="rows">' +
@@ -645,6 +651,7 @@
         rowHtml('الرسايل', countMessages() + ' رسالة') +
         rowHtml('المساحة المستخدمة', bytesLabel(storedBytes())) +
         '</div></div>' +
+        '<div class="detail-note">الأرقام دي محسوبة من اللي محفوظ على الجهاز ده. مسح المحادثات بيمسح نسخة الجهاز بس.</div>' +
         '<div class="list-section"><div class="rows">' +
         '<button class="row danger" type="button" id="clear-all"><span class="row-txt">' +
         '<span class="row-title">امسح كل المحادثات</span>' +
@@ -655,7 +662,7 @@
       html = '<div class="list-section"><div class="rows">' +
         rowHtml('الجهاز ده', navigator.userAgent.indexOf('Mobile') !== -1 ? 'موبايل · المتصفح الحالي' : 'كمبيوتر · المتصفح الحالي', '<span class="pill">نشط</span>') +
         '</div></div>' +
-        '<div class="detail-note">مفيش أجهزة تانية مربوطة. ربط الأجهزة هيتضاف مع الحسابات.</div>';
+        '<div class="detail-note">التطبيق مش بيعرض أجهزة تانية دلوقتي. ربط الأجهزة (وإنك تشوف وتقفل جلسات تانية) لسه مش مبني.</div>';
 
     } else if (key === 'ai') {
       html = '<div class="list-section"><div class="rows">' +
@@ -669,10 +676,10 @@
 
     } else if (key === 'plan') {
       html = '<div class="list-section"><div class="rows">' +
-        rowHtml('خطتك الحالية', 'FREE', '<span class="pill">FREE</span>') +
-        rowHtml('الجواهر', '0') +
+        rowHtml('خطتك الحالية', 'كل اللي شغال في التطبيق متاح مجانًا', '<span class="pill">FREE</span>') +
+        rowHtml('الجواهر', 'لسه مش موجودة في النسخة دي') +
         '</div></div>' +
-        '<div class="detail-note">الخطط والجواهر هتتوصل بحساب يوفيا بعدين.</div>';
+        '<div class="detail-note">مفيش خطط مدفوعة ولا جواهر في يوفيا شات دلوقتي، فمفيش حاجة بتتخصم منك.</div>';
 
     } else if (key === 'help') {
       html = '<div class="detail-note detail-note-top">لو حصلت مشكلة في يوفيا شات، اكتبها هنا وهتتحول لتذكرة لما الدعم يتوصل.</div>' +
@@ -696,6 +703,162 @@
     return state.conversations.reduce(function (total, c) { return total + c.messages.length; }, 0);
   }
 
+  /* ---------------- password change ---------------- */
+
+  function changePasswordForm() {
+    var cur = document.getElementById('pw-current');
+    var next = document.getElementById('pw-new');
+    var again = document.getElementById('pw-new2');
+    var err = document.getElementById('pw-err');
+    var btn = document.getElementById('pw-save');
+    if (!cur || !next || !again || !err || !btn) return;
+
+    var fail = function (msg) {
+      err.textContent = msg;
+      err.hidden = false;
+    };
+    err.hidden = true;
+
+    if (!server.on || !window.YoviaApi || !YoviaApi.token()) { fail('محتاج تكون متوصل بالحساب الأول'); return; }
+    if (!cur.value) { fail('اكتب الباسورد الحالي'); cur.focus(); return; }
+    if (next.value.length < 8) { fail('الباسورد الجديد لازم 8 حروف على الأقل'); next.focus(); return; }
+    if (next.value !== again.value) { fail('الباسورد الجديد والتأكيد مش زي بعض'); again.focus(); return; }
+
+    btn.disabled = true;
+    YoviaApi.changePassword({ current_password: cur.value, new_password: next.value }).then(function () {
+      cur.value = '';
+      next.value = '';
+      again.value = '';
+      toast('الباسورد اتغير');
+    }).catch(function (e) {
+      fail((e && e.message) ? e.message : 'مش قادر أغيّر الباسورد دلوقتي');
+    }).then(function () { btn.disabled = false; });
+  }
+
+  /* ---------------- push notifications ---------------- */
+
+  function pushSupported() {
+    return !!(window.navigator && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window);
+  }
+
+  function isIosBrowser() {
+    return /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  }
+
+  function isStandalone() {
+    return (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+  }
+
+  function fillPushBox() {
+    var rows = document.getElementById('push-rows');
+    if (!rows) return;
+    var note = document.getElementById('push-note');
+
+    var head = function (title, sub) {
+      return '<div class="row"><span class="row-txt"><span class="row-title">' + title +
+        '</span><span class="row-sub">' + sub + '</span></span></div>';
+    };
+    var action = function (title, sub, kind, label) {
+      return '<div class="row"><span class="row-txt"><span class="row-title">' + title +
+        '</span><span class="row-sub">' + sub + '</span></span>' +
+        '<span class="row-end"><button class="link" type="button" data-push="' + kind + '">' + label + '</button></span></div>';
+    };
+
+    if (!pushSupported()) {
+      rows.innerHTML = head('إشعارات الرسايل', 'المتصفح ده مش بيدعم إشعارات الويب');
+      if (note) {
+        note.textContent = (isIosBrowser() && !isStandalone())
+          ? 'على الآيفون الإشعارات بتشتغل بعد ما تضيف يوفيا شات للشاشة الرئيسية.'
+          : '';
+        note.hidden = !note.textContent;
+      }
+      return;
+    }
+
+    var permission = Notification.permission;
+
+    navigator.serviceWorker.ready.then(function (reg) {
+      return reg.pushManager.getSubscription();
+    }).then(function (sub) {
+      var permLabel = permission === 'granted' ? 'مسموح'
+        : (permission === 'denied' ? 'مرفوض من إعدادات المتصفح' : 'لسه مسألناش');
+      var html = head('إشعارات الرسايل', sub ? 'متوصل على الجهاز ده' : 'مش متوصل')
+        + head('إذن المتصفح', permLabel);
+
+      if (sub) {
+        html += action('إشعار تجربة', 'هيوصلك إشعار على الجهاز ده دلوقتي', 'test', 'ابعت');
+        html += action('اقفل الإشعارات', 'مش هيوصلك تنبيه على الجهاز ده', 'off', 'اقفل');
+      } else if (permission !== 'denied') {
+        html += action('شغّل الإشعارات', 'تنبيه لما رسالة توصلك وانت مش فاتح التطبيق', 'on', 'شغّل');
+      }
+      rows.innerHTML = html;
+
+      var text = '';
+      if (permission === 'denied') {
+        text = 'الإشعارات مقفولة من إعدادات المتصفح. افتحها من إعدادات الموقع وبعدين ارجع هنا.';
+      } else if (!sub && isIosBrowser() && !isStandalone()) {
+        text = 'على الآيفون لازم تضيف يوفيا شات للشاشة الرئيسية الأول، وبعدها تشغّل الإشعارات من هنا.';
+      }
+      if (note) { note.textContent = text; note.hidden = !text; }
+    }).catch(function () {
+      rows.innerHTML = head('إشعارات الرسايل', 'مش قادر أقرأ حالة الإشعارات دلوقتي');
+    });
+  }
+
+  function handlePushAction(kind) {
+    var api = window.YoviaApi;
+    var opts = { base: api ? api.base() : '', token: api ? api.token() : '' };
+    if (!window.YoviaPush) { toast('الإشعارات مش متاحة هنا'); return; }
+
+    if (kind === 'on') {
+      window.YoviaPush.enable(opts).then(function (sub) {
+        toast(sub ? 'الإشعارات اتشغلت' : 'الإشعارات مش متاحة دلوقتي');
+        fillPushBox();
+      });
+      return;
+    }
+    if (kind === 'off') {
+      window.YoviaPush.disable(opts).then(function () {
+        toast('الإشعارات اتقفلت');
+        fillPushBox();
+      });
+      return;
+    }
+    if (kind === 'test') {
+      if (!opts.base || !opts.token) { toast('محتاج تكون متوصل بالحساب'); return; }
+      fetch(String(opts.base).replace(/\/+$/, '') + '/api/push/test', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + opts.token }
+      }).then(function (res) { return res.ok ? res.json() : null; }).then(function (data) {
+        toast(data && Number(data.sent) > 0 ? 'بعتنا إشعار تجربة' : 'مفيش اشتراك متوصل على السيرفر');
+        fillPushBox();
+      }).catch(function () { toast('مش قادر أبعت الإشعار دلوقتي'); });
+    }
+  }
+
+  /* ---------------- statuses from the server ---------------- */
+
+  function loadStatuses() {
+    if (!server.on || !window.YoviaApi || !YoviaApi.token()) return Promise.resolve();
+    return YoviaApi.statuses().then(function (res) {
+      var rows = (res && res.statuses) || [];
+      var myId = (server.user && server.user.id) || '';
+      state.statuses = rows.map(function (row) {
+        return {
+          id: row.id,
+          name: row.display_name || 'حد',
+          text: row.body || '',
+          bg: row.bg || 'gold',
+          ts: Date.parse(row.created_at) || Date.now(),
+          mine: row.user_id === myId
+        };
+      });
+      save();
+      renderStatus();
+    }).catch(function () {});
+  }
+
   /* ---------------- events ---------------- */
 
   document.addEventListener('click', function (event) {
@@ -717,6 +880,11 @@
       save();
       return;
     }
+
+    if (event.target.closest('#pw-save')) { changePasswordForm(); return; }
+
+    var pushButton = event.target.closest('[data-push]');
+    if (pushButton) { handlePushAction(pushButton.getAttribute('data-push')); return; }
 
     if (event.target.closest('#clear-all')) {
       state.conversations = [];
@@ -1070,6 +1238,18 @@
   function postStatus() {
     var text = statusText.value.trim();
     if (!text) { statusText.focus(); return; }
+
+    if (server.on && window.YoviaApi && YoviaApi.token()) {
+      YoviaApi.postStatus({ body: text, bg: draftBg }).then(function () {
+        sheetStatus.hidden = true;
+        toast('الحالة اتنشرت');
+        loadStatuses();
+      }).catch(function (e) {
+        toast((e && e.message) ? e.message : 'مش قادر أنشر الحالة دلوقتي');
+      });
+      return;
+    }
+
     state.statuses = state.statuses || [];
     state.statuses.push({ id: uid(), name: meName(), text: text, bg: draftBg, ts: Date.now(), mine: true });
     save();
@@ -1128,6 +1308,18 @@
   function deleteCurrentStatus() {
     var st = viewerList[viewerIndex];
     if (!st) return;
+
+    if (server.on && window.YoviaApi && YoviaApi.token() && st.mine) {
+      YoviaApi.deleteStatus(st.id).then(function () {
+        closeViewer();
+        toast('الحالة اتمسحت');
+        loadStatuses();
+      }).catch(function (e) {
+        toast((e && e.message) ? e.message : 'مش قادر أمسح الحالة دلوقتي');
+      });
+      return;
+    }
+
     state.statuses = (state.statuses || []).filter(function (x) { return x.id !== st.id; });
     save();
     closeViewer();
@@ -1804,6 +1996,7 @@
       server.on = true;
       save();
       renderList();
+      loadStatuses();
       return chats;
     });
   }
@@ -2237,7 +2430,7 @@
 
   /* The service worker caches the shell, so a plain reload can run an old build.
      Compare this build with the one the server ships and take the new one at once. */
-  var BUILD = 'v15';
+  var BUILD = 'v16';
 
   function checkBuild() {
     if (!window.fetch) return;

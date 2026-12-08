@@ -993,3 +993,14 @@ button.cam-badge:hover { background: var(--slate-2); }
 .call-btn.on { background: #f3f1ea; color: #0d0e12; }
 .call-btn.danger { background: #b3392f; }
 .call-btn.ok { background: #2f8f52; }
+
+/* account screen: change password form */
+.pw-form { padding: 0 16px 18px; display: flex; flex-direction: column; gap: 10px; }
+.pw-form .auth-field input {
+  width: 100%; padding: 12px 14px; border-radius: 12px; border: 1px solid #23262f;
+  background: #14161c; color: var(--text); font: inherit; font-size: 14px;
+}
+.pw-form .auth-field input::placeholder { color: var(--muted); }
+.pw-form .auth-field input:focus { outline: none; border-color: #333846; }
+.pw-form .auth-err { font-size: 12.5px; color: #f2a1a1; }
+.pw-form .btn { width: 100%; }

@@ -76,6 +76,7 @@
     register: function (body) { return request('POST', '/api/auth/register', body); },
     login: function (body) { return request('POST', '/api/auth/login', body); },
     setPassword: function (body) { return request('POST', '/api/auth/set-password', body); },
+    changePassword: function (body) { return request('POST', '/api/auth/change-password', body); },
     me: function () { return request('GET', '/api/me'); },
     updateMe: function (body) { return request('PATCH', '/api/me', body); },
 

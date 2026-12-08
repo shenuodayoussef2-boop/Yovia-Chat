@@ -127,6 +127,47 @@ final class AuthController
         Http::json(['token' => Auth::tokenFor($result), 'user' => self::profile($result)], 201);
     }
 
+    /** Change the password of the signed-in account. The current password must match first. */
+    public static function changePassword(): never
+    {
+        $me = Auth::user();
+        $body = Http::body();
+        $current = (string) ($body['current_password'] ?? '');
+        $next = (string) ($body['new_password'] ?? '');
+
+        if ($current === '') {
+            Http::error(422, 'bad_current', 'اكتب الباسورد الحالي');
+        }
+        if (strlen($next) < 8) {
+            Http::error(422, 'weak_password', 'الباسورد الجديد لازم 8 حروف على الأقل');
+        }
+
+        $result = Db::asUser($me['id'], function (PDO $pdo) use ($me, $current, $next): string {
+            $st = $pdo->prepare('select password_hash from auth_credentials where user_id = :id');
+            $st->execute([':id' => $me['id']]);
+            $hash = $st->fetchColumn();
+            if ($hash === false || $hash === null) {
+                return 'no_password';
+            }
+            if (!password_verify($current, (string) $hash)) {
+                return 'bad_current';
+            }
+            $new = password_hash($next, PASSWORD_DEFAULT);
+            $up = $pdo->prepare('update auth_credentials set password_hash = :hash, updated_at = now() where user_id = :id');
+            $up->execute([':hash' => $new, ':id' => $me['id']]);
+            return 'ok';
+        });
+
+        if ($result === 'no_password') {
+            Http::error(409, 'no_password', 'الحساب ده لسه مفيش فيه باسورد، حدده الأول');
+        }
+        if ($result === 'bad_current') {
+            Http::error(401, 'bad_current', 'الباسورد الحالي غلط');
+        }
+
+        Http::json(['ok' => true]);
+    }
+
     public static function me(): never
     {
         Http::json(['user' => Auth::user()]);
