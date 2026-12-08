@@ -1068,3 +1068,6 @@ button.cam-badge:hover { background: var(--slate-2); }
   cursor: pointer;
 }
 .viewer-foot { display: flex; align-items: center; justify-content: center; gap: 10px; }
+
+/* the viewers sheet sits above the full-screen status viewer */
+#status-views-sheet { z-index: 55; }
