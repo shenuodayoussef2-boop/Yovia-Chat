@@ -28,3 +28,9 @@ create policy message_hides_select on public.message_hides
 
 create index if not exists messages_reply_idx on public.messages(reply_to_id);
 create index if not exists members_delivered_idx on public.members(conversation_id, user_id);
+
+-- A deleted message keeps its row but loses its words, so the old
+-- "must have text or a picture" rule has to allow tombstones.
+alter table public.messages drop constraint if exists message_not_empty;
+alter table public.messages add constraint message_not_empty
+  check (deleted_at is not null or trim(body) <> '' or image_path is not null);

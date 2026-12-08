@@ -215,11 +215,11 @@ final class AuthController
             }
             if ($readReceipts !== null) {
                 $sets[] = 'read_receipts = :read_receipts';
-                $params[':read_receipts'] = $readReceipts;
+                $params[':read_receipts'] = $readReceipts ? 'true' : 'false';
             }
             if ($lastSeenVisible !== null) {
                 $sets[] = 'last_seen_visible = :last_seen_visible';
-                $params[':last_seen_visible'] = $lastSeenVisible;
+                $params[':last_seen_visible'] = $lastSeenVisible ? 'true' : 'false';
             }
             $sql = 'update profiles set ' . implode(', ', $sets) . '
                     where id = :id
