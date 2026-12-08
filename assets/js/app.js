@@ -681,7 +681,7 @@
         '</div></div>';
 
     } else if (key === 'logout') {
-      html = '<div class="detail-note detail-note-top">مفيش حسابات مربوطة بالتطبيق لسه. تسجيل الخروج هنا بيمسح المحادثات المحفوظة على الجهاز ده.</div>' +
+      html = '<div class="detail-note detail-note-top">تسجيل الخروج بيمسح الجلسة والمحادثات المحفوظة على الجهاز ده.</div>' +
         '<div class="list-section"><div class="rows">' +
         '<button class="row danger" type="button" id="do-logout"><span class="row-txt">' +
         '<span class="row-title">امسح البيانات واخرج</span></span></button>' +
@@ -1287,7 +1287,12 @@
   var authCc = document.getElementById('auth-cc');
   var authPhone = document.getElementById('auth-phone');
   var authPassword = document.getElementById('auth-password');
-  var authUsername = document.getElementById('auth-username');
+  var authRegisterStep = document.getElementById('auth-register-step');
+  var authRegPhone = document.getElementById('auth-reg-phone');
+  var authRegUsername = document.getElementById('auth-reg-username');
+  var authRegPassword = document.getElementById('auth-reg-password');
+  var authRegErr = document.getElementById('auth-reg-err');
+  var pendingRegPhone = '';
   var authErr = document.getElementById('auth-err');
   var setPhoneShown = document.getElementById('auth-set-phone');
   var setPass = document.getElementById('auth-set-password');
@@ -1308,10 +1313,23 @@
   function showAuth() {
     auth.hidden = false;
     if (authSetStep) authSetStep.hidden = true;
+    if (authRegisterStep) authRegisterStep.hidden = true;
     authPhoneStep.hidden = false;
     authErr.hidden = true;
     if (setErr) setErr.hidden = true;
     setTimeout(function () { authPhone.focus(); }, 80);
+  }
+
+  function openRegister(phone, note) {
+    pendingRegPhone = phone || '';
+    authPhoneStep.hidden = true;
+    if (authSetStep) authSetStep.hidden = true;
+    authRegisterStep.hidden = false;
+    authRegPhone.textContent = pendingRegPhone || (authCc.value + ' ' + digitsOf(authPhone.value));
+    authRegErr.hidden = true;
+    if (note) { authRegErr.textContent = note; authRegErr.hidden = false; }
+    if (authRegPassword && authPassword.value) authRegPassword.value = authPassword.value;
+    setTimeout(function () { (authRegUsername.value ? authRegPassword : authRegUsername).focus(); }, 60);
   }
 
   function authFail(msg) {
@@ -1332,6 +1350,9 @@
     save();
     auth.hidden = true;
     authPassword.value = '';
+    if (authRegisterStep) authRegisterStep.hidden = true;
+    if (authRegPassword) authRegPassword.value = '';
+    pendingRegPhone = '';
     if (setPass) setPass.value = '';
     if (setPass2) setPass2.value = '';
     return hydrate().then(function () {
@@ -1353,25 +1374,35 @@
     authErr.hidden = true;
     YoviaApi.login({ phone: phone, password: pass }).then(afterLogin).catch(function (err) {
       if (err && err.code === 'no_password') { openSetPassword(phone); return; }
+      if (err && err.code === 'no_account') { openRegister(phone, 'مفيش حساب بالرقم ده، اعمله دلوقتي'); return; }
       if (err && err.status === 401) { authFail('الرقم أو الباسورد غلط'); authPassword.select(); return; }
       authFail((err && err.message) || 'مش قادر أسجل دخول');
     });
   }
 
+  function regFail(msg) {
+    authRegErr.textContent = msg;
+    authRegErr.hidden = false;
+  }
+
   function doRegister() {
-    if (!apiReady() || !YoviaApi.configured()) { authFail('السيرفر مش متوصل'); return; }
-    var phone = fullPhone();
-    if (!phone) return;
-    var pass = authPassword.value;
-    if (pass.length < 8) { authFail('الباسورد لازم 8 حروف على الأقل'); authPassword.focus(); return; }
-    authErr.hidden = true;
+    if (!apiReady() || !YoviaApi.configured()) { regFail('السيرفر مش متوصل'); return; }
+    var phone = pendingRegPhone;
+    if (!phone) {
+      var typed = fullPhone();
+      if (!typed) { showAuth(); return; }
+      phone = typed;
+    }
+    var pass = authRegPassword.value;
+    if (pass.length < 8) { regFail('الباسورد لازم 8 حروف على الأقل'); authRegPassword.focus(); return; }
     var body = { phone: phone, password: pass, display_name: phone };
-    var uname = authUsername ? authUsername.value.trim().replace(/^@/, '') : '';
+    var uname = authRegUsername.value.trim().replace(/^@/, '');
     if (uname) body.username = uname;
+    authRegErr.hidden = true;
     YoviaApi.register(body).then(afterLogin).catch(function (err) {
-      if (err && err.code === 'username_taken') { authFail('اسم المستخدم ده محجوز، جرب غيره'); if (authUsername) authUsername.focus(); return; }
-      if (err && err.code === 'phone_taken') { authFail('الرقم ده متسجل قبل كده، سجل دخول بالباسورد'); return; }
-      authFail((err && err.message) || 'مش قادر أعمل الحساب');
+      if (err && err.code === 'username_taken') { regFail('اسم المستخدم ده محجوز، جرب غيره'); authRegUsername.focus(); return; }
+      if (err && err.code === 'phone_taken') { regFail('الرقم ده متسجل قبل كده، ارجع وسجل دخول بالباسورد'); return; }
+      regFail((err && err.message) || 'مش قادر أعمل الحساب');
     });
   }
 
@@ -1404,7 +1435,16 @@
   }
 
   document.getElementById('auth-login').addEventListener('click', doLogin);
-  document.getElementById('auth-register').addEventListener('click', doRegister);
+  document.getElementById('auth-register').addEventListener('click', function () {
+    var typed = digitsOf(authPhone.value);
+    openRegister(typed.length >= 8 ? ('+' + digitsOf(authCc.value) + typed) : '', '');
+  });
+  document.getElementById('auth-reg-create').addEventListener('click', doRegister);
+  document.getElementById('auth-reg-back').addEventListener('click', showAuth);
+  document.getElementById('auth-reg-edit').addEventListener('click', showAuth);
+  authRegPassword.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { e.preventDefault(); doRegister(); }
+  });
   document.getElementById('auth-set-save').addEventListener('click', submitSetPassword);
   document.getElementById('auth-set-back').addEventListener('click', showAuth);
   [authPhone, authPassword].forEach(function (el) {

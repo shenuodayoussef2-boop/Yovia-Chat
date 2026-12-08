@@ -65,7 +65,9 @@ final class AuthController
         });
 
         if ($row === null) {
-            Http::error(401, 'bad_login', 'الرقم أو الباسورد غلط');
+            // Distinct code so the app can send him to "حساب جديد" instead of
+            // leaving him stuck on a wrong-password message.
+            Http::error(401, 'no_account', 'مفيش حساب بالرقم ده، اضغط حساب جديد');
         }
         // An account from before passwords existed: let it set one, once.
         if ($row['password_hash'] === null) {

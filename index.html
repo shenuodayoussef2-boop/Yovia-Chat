@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/yovia.css?v=9">
+<link rel="stylesheet" href="assets/css/yovia.css?v=11">
 </head>
 <body>
 
@@ -487,12 +487,26 @@
           <div class="auth-field">
             <input id="auth-password" type="password" autocomplete="current-password" placeholder="الباسورد" aria-label="الباسورد">
           </div>
-          <div class="auth-field">
-            <input id="auth-username" type="text" dir="ltr" autocomplete="username" spellcheck="false" maxlength="20" placeholder="username (اختياري)" aria-label="اسم المستخدم">
-          </div>
           <div class="auth-err" id="auth-err" hidden></div>
           <button class="btn btn-block" type="button" id="auth-login">دخول</button>
           <button class="link link-center" type="button" id="auth-register">حساب جديد</button>
+        </div>
+
+        <div class="auth-step" id="auth-register-step" hidden>
+          <div class="auth-sub">حساب جديد</div>
+          <div class="auth-phone-line">
+            <span id="auth-reg-phone" dir="ltr"></span>
+            <button class="link" type="button" id="auth-reg-edit">تغيير</button>
+          </div>
+          <div class="auth-field">
+            <input id="auth-reg-username" type="text" dir="ltr" autocomplete="username" spellcheck="false" maxlength="20" placeholder="username (اختياري)" aria-label="اسم المستخدم">
+          </div>
+          <div class="auth-field">
+            <input id="auth-reg-password" type="password" autocomplete="new-password" placeholder="الباسورد (8 حروف على الأقل)" aria-label="الباسورد">
+          </div>
+          <div class="auth-err" id="auth-reg-err" hidden></div>
+          <button class="btn btn-block" type="button" id="auth-reg-create">اعمل الحساب</button>
+          <button class="link link-center" type="button" id="auth-reg-back">رجوع</button>
           <div class="auth-note">رقمك والباسورد بس. الباسورد 8 حروف على الأقل، وبيتخزن مشفّر على السيرفر.</div>
           <button class="link link-center" type="button" id="auth-server-toggle">ربط السيرفر</button>
           <div class="auth-server" id="auth-server" hidden>
@@ -572,8 +586,8 @@
 </div>
 
 <script>window.YOVIA_API_URL = window.location.origin;</script>
-<script src="assets/js/push.js?v=9"></script>
-<script src="assets/js/api.js?v=9"></script>
-<script src="assets/js/app.js?v=9"></script>
+<script src="assets/js/push.js?v=11"></script>
+<script src="assets/js/api.js?v=11"></script>
+<script src="assets/js/app.js?v=11"></script>
 </body>
 </html>
