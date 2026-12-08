@@ -1071,3 +1071,68 @@ button.cam-badge:hover { background: var(--slate-2); }
 
 /* the viewers sheet sits above the full-screen status viewer */
 body #status-views-sheet { z-index: 55; }
+
+/* ---------------- emoji picker + status reactions ---------------- */
+.composer { position: relative; }
+.emoji-btn svg { width: 20px; height: 20px; }
+.emoji-panel {
+  position: absolute;
+  inset-inline-start: 8px;
+  bottom: calc(100% + 2px);
+  width: min(330px, calc(100vw - 20px));
+  max-height: 40vh;
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+  padding: 8px;
+  border-radius: 16px;
+  border: 1px solid var(--hair);
+  background: var(--surface);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, .5);
+  z-index: 45;
+}
+.emoji-panel[hidden] { display: none; }
+.emoji-panel button {
+  border: 0;
+  background: none;
+  font-size: 21px;
+  line-height: 1;
+  padding: 7px 0;
+  border-radius: 10px;
+  cursor: pointer;
+}
+.emoji-panel button:hover { background: rgba(255, 255, 255, .08); }
+.viewer-react { min-width: 46px; font-size: 15px; }
+.viewer-react.on { background: rgba(255, 255, 255, .3); }
+.viewer-reactions {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 84px;
+  margin: 0 auto;
+  width: max-content;
+  display: flex;
+  gap: 4px;
+  padding: 8px 12px;
+  border-radius: 999px;
+  background: rgba(10, 11, 14, .94);
+  border: 1px solid rgba(255, 255, 255, .14);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, .45);
+  z-index: 42;
+}
+.viewer-reactions[hidden] { display: none; }
+.viewer-reactions button {
+  border: 0;
+  background: none;
+  font-size: 24px;
+  line-height: 1;
+  padding: 4px 3px;
+  border-radius: 10px;
+  cursor: pointer;
+}
+.viewer-reactions button:hover { background: rgba(255, 255, 255, .1); }
+@media (max-width: 440px) {
+  .composer { gap: 2px; padding: 8px 6px 14px; }
+  .composer .icon-btn { width: 34px; }
+  .composer-input { padding: 0 12px; }
+}

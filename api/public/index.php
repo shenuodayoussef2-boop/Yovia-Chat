@@ -55,6 +55,8 @@ $routes = [
     ['DELETE', '#^/api/statuses/([0-9a-fA-F-]{36})$#',               'MiscController::deleteStatus'],
     ['POST',   '#^/api/statuses/([0-9a-fA-F-]{36})/view$#',          'MiscController::markViewed'],
     ['GET',    '#^/api/statuses/([0-9a-fA-F-]{36})/views$#',         'MiscController::viewers'],
+    ['POST',   '#^/api/statuses/([0-9a-fA-F-]{36})/react$#',         'MiscController::reactToStatus'],
+    ['DELETE', '#^/api/statuses/([0-9a-fA-F-]{36})/react$#',         'MiscController::unreactToStatus'],
     ['GET',    '#^/api/push/key$#',                                  'PushController::key'],
     ['POST',   '#^/api/push/subscribe$#',                            'PushController::subscribe'],
     ['DELETE', '#^/api/push/subscribe$#',                            'PushController::unsubscribe'],

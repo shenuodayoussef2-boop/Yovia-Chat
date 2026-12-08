@@ -1155,7 +1155,8 @@
           bg: row.bg || 'gold',
           ts: Date.parse(row.created_at) || Date.now(),
           mine: row.user_id === myId,
-          viewCount: row.view_count === null || row.view_count === undefined ? 0 : Number(row.view_count)
+          viewCount: row.view_count === null || row.view_count === undefined ? 0 : Number(row.view_count),
+          reaction: row.my_reaction || ''
         };
       });
       save();
@@ -1423,6 +1424,70 @@
     composerInput.value = '';
   });
 
+  /* ---------------- emoji picker ---------------- */
+
+  var EMOJI_SET = ['😀','😃','😄','😁','😆','😅','😂','🤣','😊','😇','🙂','😉','😍','🥰','😘','😗','😋','😛','😜','🤪','😝','🤗','🤔','🤨','😐','😑','😶','😏','😒','🙄','😬','😌','😔','😪','😴','🥳','🥺','😢','😭','😤','😠','😡','👍','👎','👏','🙏','❤️','🔥','💯','🎉','🌹','☕','🎶','💪','👌','🤝','🙌','✨'];
+
+  var emojiBtn = document.getElementById('emoji-btn');
+  var emojiPanel = document.getElementById('emoji-panel');
+
+  function insertEmoji(emoji) {
+    if (!composerInput) return;
+    var value = composerInput.value;
+    var start = composerInput.selectionStart;
+    var end = composerInput.selectionEnd;
+    if (typeof start !== 'number' || start < 0) { start = value.length; end = value.length; }
+    composerInput.value = value.slice(0, start) + emoji + value.slice(end);
+    var pos = start + emoji.length;
+    try { composerInput.setSelectionRange(pos, pos); } catch (err) {}
+    composerInput.focus();
+  }
+
+  function closeEmojiPanel() {
+    if (!emojiPanel || emojiPanel.hidden) return;
+    emojiPanel.hidden = true;
+    if (emojiBtn) emojiBtn.setAttribute('aria-expanded', 'false');
+  }
+
+  if (emojiBtn && emojiPanel) {
+    if (!emojiPanel.childElementCount) {
+      EMOJI_SET.forEach(function (emoji) {
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.setAttribute('data-emoji', emoji);
+        b.setAttribute('aria-label', emoji);
+        b.textContent = emoji;
+        emojiPanel.appendChild(b);
+      });
+    }
+
+    emojiBtn.addEventListener('click', function (event) {
+      event.preventDefault();
+      event.stopPropagation();
+      emojiPanel.hidden = !emojiPanel.hidden;
+      emojiBtn.setAttribute('aria-expanded', emojiPanel.hidden ? 'false' : 'true');
+      if (!emojiPanel.hidden) composerInput.focus();
+    });
+
+    emojiPanel.addEventListener('click', function (event) {
+      var b = event.target.closest('[data-emoji]');
+      if (!b) return;
+      event.preventDefault();
+      event.stopPropagation();
+      insertEmoji(b.getAttribute('data-emoji'));
+    });
+
+    document.addEventListener('click', function (event) {
+      if (emojiPanel.hidden) return;
+      if (emojiPanel.contains(event.target) || emojiBtn.contains(event.target)) return;
+      closeEmojiPanel();
+    });
+
+    document.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape') closeEmojiPanel();
+    });
+  }
+
   window.addEventListener('hashchange', route);
 
   var resizeTimer = null;
@@ -1466,6 +1531,8 @@
   var viewerAvatar = document.getElementById('viewer-avatar');
   var viewerDel = document.getElementById('viewer-del');
   var viewerViewsBtn = document.getElementById('viewer-views');
+  var viewerReact = document.getElementById('viewer-react');
+  var viewerReactions = document.getElementById('viewer-reactions');
   var statusViewsSheet = document.getElementById('status-views-sheet');
   var viewedIds = {};
 
@@ -1525,7 +1592,7 @@
         name.textContent = v.display_name || 'حد';
         var when = document.createElement('span');
         when.className = 'row-sub';
-        when.textContent = whenLabel(v.viewed_at);
+        when.textContent = whenLabel(v.viewed_at) + (v.reaction ? ' · ' + v.reaction : '');
         txt.appendChild(name);
         txt.appendChild(when);
         row.appendChild(txt);
@@ -1709,6 +1776,12 @@
       if (viewerIsMine) viewerViewsBtn.textContent = 'المشاهدين (' + (st.viewCount || 0) + ')';
       else recordStatusView(st);
     }
+    if (viewerReact) {
+      viewerReact.hidden = viewerIsMine;
+      viewerReact.textContent = st.reaction || '❤️';
+      viewerReact.classList.toggle('on', !!st.reaction);
+      if (viewerIsMine && viewerReactions) viewerReactions.hidden = true;
+    }
 
     clearTimeout(viewerTimer);
     viewerTimer = setTimeout(nextStatus, 6000);
@@ -1718,6 +1791,52 @@
     viewerViewsBtn.addEventListener('click', function (event) {
       event.stopPropagation();
       openStatusViewers(viewerList[viewerIndex]);
+    });
+  }
+
+  var STATUS_EMOJI = ['❤️', '😂', '😮', '😢', '👏', '🔥'];
+
+  if (viewerReactions) {
+    STATUS_EMOJI.forEach(function (emoji) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.setAttribute('data-emoji', emoji);
+      b.textContent = emoji;
+      viewerReactions.appendChild(b);
+    });
+    viewerReactions.addEventListener('click', function (event) {
+      var btn = event.target.closest('[data-emoji]');
+      if (!btn) return;
+      event.stopPropagation();
+      var st = viewerList[viewerIndex];
+      if (!st) return;
+      var emoji = btn.getAttribute('data-emoji');
+      var same = st.reaction === emoji;
+      if (!(server.on && window.YoviaApi && YoviaApi.token())) {
+        toast('التفاعل محتاج تكون متوصل بالحساب');
+        return;
+      }
+      var call = same ? YoviaApi.statusUnreact(st.id) : YoviaApi.statusReact(st.id, emoji);
+      call.then(function () {
+        st.reaction = same ? '' : emoji;
+        viewerReactions.hidden = true;
+        paintViewer();
+        toast(same ? 'شيلنا التفاعل' : 'تفاعلك وصل لصاحب الحالة');
+      }).catch(function (e) {
+        toast((e && e.message) ? e.message : 'مش قادر أسجل التفاعل دلوقتي');
+      });
+    });
+  }
+
+  if (viewerReact) {
+    viewerReact.addEventListener('click', function (event) {
+      event.stopPropagation();
+      if (!viewerReactions) return;
+      viewerReactions.hidden = !viewerReactions.hidden;
+      if (!viewerReactions.hidden) {
+        clearTimeout(viewerTimer);
+        viewerTimer = setTimeout(nextStatus, 15000);
+      }
     });
   }
   if (statusViewsSheet) {

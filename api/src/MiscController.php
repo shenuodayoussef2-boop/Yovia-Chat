@@ -99,14 +99,16 @@ final class MiscController
                         p.display_name, p.avatar_path,
                         case when s.user_id = :me_views then
                           (select count(*) from status_views v where v.status_id = s.id)
-                        end as view_count
+                        end as view_count,
+                        (select r.emoji from status_reactions r
+                          where r.status_id = s.id and r.user_id = :me_react) as my_reaction
                  from statuses s join profiles p on p.id = s.user_id
                  where s.expires_at > now()
                    and (s.user_id = :me or public.shares_conversation(s.user_id))
                  order by s.created_at desc
                  limit 100'
             );
-            $st->execute([':me' => $me['id'], ':me_views' => $me['id']]);
+            $st->execute([':me' => $me['id'], ':me_views' => $me['id'], ':me_react' => $me['id']]);
             return $st->fetchAll();
         });
 
@@ -203,7 +205,9 @@ final class MiscController
 
         $rows = Db::asOwner(function (PDO $pdo) use ($statusId): array {
             $st = $pdo->prepare(
-                'select v.viewer_id, v.viewed_at, p.display_name, p.avatar_path
+                'select v.viewer_id, v.viewed_at, p.display_name, p.avatar_path,
+                        (select r.emoji from status_reactions r
+                          where r.status_id = v.status_id and r.user_id = v.viewer_id) as reaction
                  from status_views v join profiles p on p.id = v.viewer_id
                  where v.status_id = :status
                  order by v.viewed_at desc
@@ -219,6 +223,59 @@ final class MiscController
         unset($row);
 
         Http::json(['views' => $rows, 'count' => count($rows)]);
+    }
+
+    /** The emoji a status can carry. Kept small so nobody can store junk here. */
+    private const STATUS_EMOJI = ["\u{2764}\u{FE0F}", "\u{1F602}", "\u{1F62E}", "\u{1F622}", "\u{1F44F}", "\u{1F525}"];
+
+    /** One reaction per person per status. Reacting again with the same emoji replaces it. */
+    public static function reactToStatus(string $statusId): never
+    {
+        $me = Auth::user();
+        $body = Http::body();
+        $emoji = trim((string) ($body['emoji'] ?? ''));
+        if (!in_array($emoji, self::STATUS_EMOJI, true)) {
+            Http::error(422, 'bad_emoji', 'التفاعل ده مش متاح');
+        }
+
+        $ownerId = Db::asUser($me['id'], function (PDO $pdo) use ($statusId): ?string {
+            $st = $pdo->prepare('select user_id from statuses where id = :id and expires_at > now()');
+            $st->execute([':id' => $statusId]);
+            $owner = $st->fetchColumn();
+            return $owner === false ? null : (string) $owner;
+        });
+
+        if ($ownerId === null) {
+            Http::error(404, 'not_found', 'الحالة دي مش موجودة أو انتهت');
+        }
+        if ($ownerId === $me['id']) {
+            Http::error(422, 'own_status', 'مش بتتفاعل مع حالتك');
+        }
+
+        Db::asOwner(function (PDO $pdo) use ($statusId, $me, $emoji): void {
+            // Reacting means you saw it.
+            $view = $pdo->prepare('insert into status_views (status_id, viewer_id) values (:status, :viewer)
+                                   on conflict (status_id, viewer_id) do nothing');
+            $view->execute([':status' => $statusId, ':viewer' => $me['id']]);
+
+            $st = $pdo->prepare('insert into status_reactions (status_id, user_id, emoji) values (:status, :user, :emoji)
+                                 on conflict (status_id, user_id) do update set emoji = excluded.emoji,
+                                   created_at = now()');
+            $st->execute([':status' => $statusId, ':user' => $me['id'], ':emoji' => $emoji]);
+        });
+
+        Http::json(['ok' => true, 'emoji' => $emoji]);
+    }
+
+    /** Takes my reaction off a status. */
+    public static function unreactToStatus(string $statusId): never
+    {
+        $me = Auth::user();
+        Db::asOwner(function (PDO $pdo) use ($statusId, $me): void {
+            $st = $pdo->prepare('delete from status_reactions where status_id = :status and user_id = :user');
+            $st->execute([':status' => $statusId, ':user' => $me['id']]);
+        });
+        Http::json(['ok' => true]);
     }
 
     public static function calls(): never

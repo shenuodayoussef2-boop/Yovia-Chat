@@ -120,6 +120,8 @@
     deleteStatus: function (id) { return request('DELETE', '/api/statuses/' + id); },
     statusView: function (id) { return request('POST', '/api/statuses/' + id + '/view'); },
     statusViewers: function (id) { return request('GET', '/api/statuses/' + id + '/views'); },
+    statusReact: function (id, emoji) { return request('POST', '/api/statuses/' + id + '/react', { emoji: emoji }); },
+    statusUnreact: function (id) { return request('DELETE', '/api/statuses/' + id + '/react'); },
 
     calls: function () { return request('GET', '/api/calls'); },
     logCall: function (body) { return request('POST', '/api/calls', body); },
