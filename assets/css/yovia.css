@@ -1235,3 +1235,11 @@ body #status-views-sheet { z-index: 55; }
 .panel-pane[hidden] { display: none; }
 .panel-pane .emoji-panel { position: static; width: 100%; max-height: 42vh; box-shadow: none; border: 0;
   background: transparent; padding: 0; grid-template-columns: repeat(7, 1fr); }
+
+/* the composer panel sits above the message box on a phone, so the input stays visible */
+@media (max-width: 900px) {
+  #panel-sheet { bottom: 68px; }
+  #panel-sheet .sheet-card { max-height: 54vh; display: flex; flex-direction: column; }
+  #panel-sheet .sheet-body { overflow-y: auto; }
+  #panel-sheet .panel-pane .emoji-panel { max-height: 34vh; }
+}
