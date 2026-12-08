@@ -142,7 +142,9 @@ final class AuthController
             Http::error(422, 'weak_password', 'الباسورد الجديد لازم 8 حروف على الأقل');
         }
 
-        $result = Db::asUser($me['id'], function (PDO $pdo) use ($me, $current, $next): string {
+        // The credential table is not reachable from the authenticated role (RLS), so this
+        // runs as the owner after the token already proved who is asking.
+        $result = Db::asOwner(function (PDO $pdo) use ($me, $current, $next): string {
             $st = $pdo->prepare('select password_hash from auth_credentials where user_id = :id');
             $st->execute([':id' => $me['id']]);
             $hash = $st->fetchColumn();
