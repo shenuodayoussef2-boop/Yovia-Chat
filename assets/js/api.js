@@ -133,6 +133,10 @@
     uploadSticker: function (packId, dataUrl) { return request('POST', '/api/stickers', { pack_id: packId, data_url: dataUrl }); },
     deleteSticker: function (id) { return request('DELETE', '/api/stickers/' + id); },
     statusUnreact: function (id) { return request('DELETE', '/api/statuses/' + id + '/react'); },
+    gifState: function () { return request('GET', '/api/gifs/state'); },
+    gifTrending: function () { return request('GET', '/api/gifs/trending'); },
+    gifSearch: function (q) { return request('GET', '/api/gifs/search?q=' + encodeURIComponent(q)); },
+    sendGif: function (conversationId, gifId) { return request('POST', '/api/chats/' + conversationId + '/gifs', { gif_id: gifId }); },
 
     calls: function () { return request('GET', '/api/calls'); },
     logCall: function (body) { return request('POST', '/api/calls', body); },

@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/yovia.css?v=27">
+<link rel="stylesheet" href="assets/css/yovia.css?v=28">
 </head>
 <body>
 
@@ -117,6 +117,9 @@
         </button>
         <button class="icon-btn" type="button" aria-label="ابعت صورة" id="pick-photo">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11.5 12.3 19.2a4.6 4.6 0 0 1-6.5-6.5l8-8a3.1 3.1 0 0 1 4.4 4.4l-8 8a1.6 1.6 0 0 1-2.2-2.2l7.3-7.3"/></svg>
+        </button>
+        <button class="icon-btn gif-btn" type="button" aria-label="GIF" id="gif-btn">
+          <span class="gif-badge">GIF</span>
         </button>
         <input class="composer-input" id="composer-input" type="text" placeholder="اكتب رسالة" aria-label="اكتب رسالة">
         <button class="icon-btn" type="button" aria-label="استيكرات" id="sticker-btn">
@@ -568,6 +571,27 @@
       </div>
     </div>
 
+
+    <!-- ================= gifs ================= -->
+    <div class="sheet" id="gif-sheet" hidden>
+      <div class="sheet-card" role="dialog" aria-label="GIF">
+        <div class="sheet-grab"></div>
+        <div class="sheet-head">
+          <button class="icon-btn" type="button" id="gif-close" aria-label="إغلاق">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+          </button>
+          <span class="sheet-title">GIF</span>
+          <span class="sheet-spacer"></span>
+        </div>
+        <div class="sheet-body">
+          <input class="gif-search" id="gif-search" type="search" placeholder="دوّر على GIF" aria-label="دوّر على GIF" autocomplete="off">
+          <div class="gif-grid" id="gif-grid"></div>
+          <div class="sheet-note" id="gif-note" hidden></div>
+          <div class="gif-attr"><img src="assets/img/powered-by-giphy.png" alt="Powered by GIPHY" height="20"></div>
+        </div>
+      </div>
+    </div>
+
     <!-- ================= login ================= -->
     <div class="auth" id="auth" hidden>
       <div class="auth-card">
@@ -700,9 +724,9 @@
 </div>
 
 <script>window.YOVIA_API_URL = window.location.origin;</script>
-<script src="assets/js/push.js?v=27"></script>
-<script src="assets/js/qrcode.js?v=27"></script>
-    <script src="assets/js/api.js?v=27"></script>
-<script src="assets/js/app.js?v=27"></script>
+<script src="assets/js/push.js?v=28"></script>
+<script src="assets/js/qrcode.js?v=28"></script>
+    <script src="assets/js/api.js?v=28"></script>
+<script src="assets/js/app.js?v=28"></script>
 </body>
 </html>

@@ -1624,6 +1624,102 @@
     });
   }
 
+  /* ---------------- gifs ---------------- */
+
+  var gifSheet = document.getElementById('gif-sheet');
+  var gifGrid = document.getElementById('gif-grid');
+  var gifNote = document.getElementById('gif-note');
+  var gifSearch = document.getElementById('gif-search');
+  var gifBtn = document.getElementById('gif-btn');
+  var gifTimer = null;
+
+  function gifAvailable() {
+    return !!(server.on && window.YoviaApi && YoviaApi.token());
+  }
+
+  function closeGifSheet() { if (gifSheet) gifSheet.hidden = true; }
+
+  function renderGifs(items) {
+    if (!gifGrid) return;
+    gifGrid.innerHTML = '';
+    items.forEach(function (g) {
+      var cell = document.createElement('button');
+      cell.type = 'button';
+      cell.className = 'gif-cell';
+      cell.setAttribute('aria-label', g.title || 'GIF');
+      var img = document.createElement('img');
+      img.src = g.preview;
+      img.alt = g.title || 'GIF';
+      img.loading = 'lazy';
+      cell.appendChild(img);
+      cell.addEventListener('click', function () { sendGif(g.id); });
+      gifGrid.appendChild(cell);
+    });
+  }
+
+  function loadGifs(query) {
+    if (!gifGrid) return;
+    if (!gifAvailable()) {
+      gifGrid.innerHTML = '';
+      gifNote.textContent = 'الـ GIF بتحتاج تكون متوصل بالحساب.';
+      gifNote.hidden = false;
+      return;
+    }
+    gifNote.hidden = true;
+    var task = query ? YoviaApi.gifSearch(query) : YoviaApi.gifTrending();
+    task.then(function (res) {
+      var items = (res && res.gifs) || [];
+      renderGifs(items);
+      if (!items.length) {
+        gifNote.textContent = 'مفيش نتايج للبحث ده';
+        gifNote.hidden = false;
+      }
+    }).catch(function (e) {
+      gifGrid.innerHTML = '';
+      gifNote.textContent = (e && e.message) ? e.message : 'مش قادر أجيب GIFs دلوقتي';
+      gifNote.hidden = false;
+    });
+  }
+
+  function sendGif(gifId) {
+    var conv = find(currentId);
+    if (!conv) return;
+    if (!gifAvailable() || !conv.server) {
+      toast('الـ GIF بتحتاج تكون متوصل بالحساب');
+      return;
+    }
+    closeGifSheet();
+    YoviaApi.sendGif(conv.id, gifId).then(function () {
+      return loadMessages(conv, true);
+    }).catch(function (e) {
+      toast((e && e.message) ? e.message : 'الـ GIF ما اتبعتش');
+    });
+  }
+
+  if (gifBtn) {
+    gifBtn.addEventListener('click', function (event) {
+      event.preventDefault();
+      event.stopPropagation();
+      if (!gifSheet) return;
+      gifSheet.hidden = false;
+      if (gifSearch) { gifSearch.value = ''; }
+      loadGifs('');
+    });
+  }
+  if (gifSheet) {
+    document.getElementById('gif-close').addEventListener('click', closeGifSheet);
+    gifSheet.addEventListener('click', function (event) {
+      if (event.target === gifSheet) closeGifSheet();
+    });
+  }
+  if (gifSearch) {
+    gifSearch.addEventListener('input', function () {
+      if (gifTimer) clearTimeout(gifTimer);
+      var q = gifSearch.value.trim();
+      gifTimer = setTimeout(function () { loadGifs(q); }, 320);
+    });
+  }
+
   /* ---------------- emoji picker ---------------- */
 
   var EMOJI_SET = ['😀','😃','😄','😁','😆','😅','😂','🤣','😊','😇','🙂','😉','😍','🥰','😘','😗','😋','😛','😜','🤪','😝','🤗','🤔','🤨','😐','😑','😶','😏','😒','🙄','😬','😌','😔','😪','😴','🥳','🥺','😢','😭','😤','😠','😡','👍','👎','👏','🙏','❤️','🔥','💯','🎉','🌹','☕','🎶','💪','👌','🤝','🙌','✨'];
