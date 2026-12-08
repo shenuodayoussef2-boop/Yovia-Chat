@@ -99,23 +99,41 @@ final class MiscController
                         p.display_name, p.avatar_path,
                         case when s.user_id = :me_views then
                           (select count(*) from status_views v where v.status_id = s.id)
-                        end as view_count,
-                        (select r.emoji from status_reactions r
-                          where r.status_id = s.id and r.user_id = :me_react) as my_reaction
+                        end as view_count
                  from statuses s join profiles p on p.id = s.user_id
                  where s.expires_at > now()
                    and (s.user_id = :me or public.shares_conversation(s.user_id))
                  order by s.created_at desc
                  limit 100'
             );
-            $st->execute([':me' => $me['id'], ':me_views' => $me['id'], ':me_react' => $me['id']]);
+            $st->execute([':me' => $me['id'], ':me_views' => $me['id']]);
             return $st->fetchAll();
         });
+
+        // My own reactions are read with the service role: the reactions table has no
+        // policy that lets a client read it directly, so the API fills this in.
+        $ids = array_map(static fn (array $row): string => (string) $row['id'], $rows);
+        $mine = [];
+        if ($ids) {
+            $mine = Db::asOwner(function (PDO $pdo) use ($ids, $me): array {
+                $st = $pdo->prepare(
+                    'select status_id, emoji from status_reactions
+                     where user_id = :user and status_id = any(cast(:ids as uuid[]))'
+                );
+                $st->execute([':user' => $me['id'], ':ids' => '{' . implode(',', $ids) . '}']);
+                $out = [];
+                foreach ($st->fetchAll() as $row) {
+                    $out[(string) $row['status_id']] = (string) $row['emoji'];
+                }
+                return $out;
+            });
+        }
 
         foreach ($rows as &$row) {
             $row['avatar_url'] = Storage::signedUrl($row['avatar_path']);
             // Only the owner ever gets a count, and only their own statuses carry one.
             $row['view_count'] = $row['view_count'] === null ? null : (int) $row['view_count'];
+            $row['my_reaction'] = $mine[(string) $row['id']] ?? null;
         }
         unset($row);
 
