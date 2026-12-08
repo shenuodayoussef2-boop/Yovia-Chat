@@ -14,7 +14,66 @@ final class Push
     /** The public key the browser subscribes with (base64url, uncompressed point). */
     public static function publicKey(): string
     {
-        return Config::need('VAPID_PUBLIC_KEY');
+        return self::keys()['public'];
+    }
+
+    /**
+     * The VAPID key pair: from the environment when it is set there, otherwise
+     * generated once on first use and kept in app_settings, so a deploy needs
+     * no key handling at all.
+     */
+    private static function keys(): array
+    {
+        static $cached = null;
+        if ($cached !== null) {
+            return $cached;
+        }
+
+        $public = Config::get('VAPID_PUBLIC_KEY');
+        $private = Config::get('VAPID_PRIVATE_KEY');
+        if ($public !== null && $private !== null) {
+            return $cached = ['public' => $public, 'private' => $private];
+        }
+
+        $stored = Db::asOwner(function (PDO $pdo): array {
+            $st = $pdo->prepare("select key, value from app_settings where key in ('vapid_public', 'vapid_private')");
+            $st->execute();
+            $rows = [];
+            foreach ($st->fetchAll() as $row) {
+                $rows[$row['key']] = $row['value'];
+            }
+            return $rows;
+        });
+
+        if (isset($stored['vapid_public'], $stored['vapid_private'])) {
+            return $cached = ['public' => $stored['vapid_public'], 'private' => $stored['vapid_private']];
+        }
+
+        $pair = self::generate();
+        Db::asOwner(function (PDO $pdo) use ($pair): void {
+            $st = $pdo->prepare('insert into app_settings (key, value) values (:key, :value)
+                                 on conflict (key) do update set value = excluded.value, updated_at = now()');
+            $st->execute([':key' => 'vapid_public', ':value' => $pair['public']]);
+            $st->execute([':key' => 'vapid_private', ':value' => $pair['private']]);
+        });
+
+        return $cached = $pair;
+    }
+
+    /** A fresh P-256 key pair, private key as a PEM with literal \n escapes. */
+    private static function generate(): array
+    {
+        $key = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1']);
+        if ($key === false) {
+            throw new RuntimeException('could not create a VAPID key pair');
+        }
+        $details = openssl_pkey_get_details($key);
+        openssl_pkey_export($key, $pem);
+
+        return [
+            'public' => self::b64("\x04" . $details['ec']['x'] . $details['ec']['y']),
+            'private' => str_replace("\n", '\n', trim($pem)),
+        ];
     }
 
     /** Send one empty push. Returns true when the push service accepted it. */
@@ -82,7 +141,7 @@ final class Push
             'sub' => Config::get('VAPID_SUBJECT', 'mailto:admin@example.com'),
         ], JSON_THROW_ON_ERROR));
 
-        $pem = str_replace('\n', "\n", Config::need('VAPID_PRIVATE_KEY'));
+        $pem = str_replace('\n', "\n", self::keys()['private']);
         $key = openssl_pkey_get_private($pem);
         if ($key === false) {
             throw new RuntimeException('VAPID_PRIVATE_KEY is not a usable private key');

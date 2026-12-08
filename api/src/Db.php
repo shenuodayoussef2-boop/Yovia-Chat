@@ -23,7 +23,7 @@ final class Db
         self::$pdo = new PDO(Config::need('DB_DSN'), Config::get('DB_USER', 'postgres'), Config::get('DB_PASSWORD', ''), [
             PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
             PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-            PDO::ATTR_EMULATE_PREPARES => false,
+            PDO::ATTR_EMULATE_PREPARES => true,
         ]);
         return self::$pdo;
     }
