@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>إعداد مفاتيح الخدمات</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #0b0d12; color: #eef1f7;
+         font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif; padding: 24px; }
+  form { width: min(440px, 100%); background: #131722; border: 1px solid #222a3a; border-radius: 18px; padding: 22px; }
+  h1 { font-size: 18px; margin: 0 0 6px; }
+  p.note { margin: 0 0 18px; font-size: 13px; color: #93a0b8; line-height: 1.7; }
+  label { display: block; font-size: 13px; color: #b9c4d8; margin: 14px 0 6px; }
+  input { width: 100%; box-sizing: border-box; padding: 12px 14px; border-radius: 12px; border: 1px solid #2a3346;
+          background: #0f1420; color: #eef1f7; font-size: 15px; direction: ltr; text-align: left; }
+  button { margin-top: 18px; width: 100%; padding: 13px; border: 0; border-radius: 12px; font-size: 15px;
+           font-weight: 600; background: #f0c250; color: #1a1405; cursor: pointer; }
+  button:disabled { opacity: .6; cursor: default; }
+  #out { margin-top: 14px; font-size: 14px; line-height: 1.7; min-height: 22px; }
+  .ok { color: #63d68b; } .bad { color: #ff8a8a; }
+</style>
+</head>
+<body>
+<form id="setup" autocomplete="off">
+  <h1>إعداد مفاتيح الخدمات</h1>
+  <p class="note">صفحة مرة واحدة: بتحفظ مفتاح Giphy على السيرفر وبيتقفل الكود بعد أول استخدام. المفتاح مش بيظهر في التطبيق ولا في الصفحة.</p>
+  <label for="token">كود الإعداد</label>
+  <input id="token" name="token" type="password" autocomplete="off" required>
+  <label for="key">مفتاح Giphy</label>
+  <input id="key" name="key" type="password" autocomplete="off" required>
+  <button type="submit" id="go">احفظ</button>
+  <div id="out" role="status"></div>
+</form>
+<script>
+(function () {
+  var form = document.getElementById('setup');
+  var out = document.getElementById('out');
+  var go = document.getElementById('go');
+  form.addEventListener('submit', function (event) {
+    event.preventDefault();
+    out.textContent = '';
+    out.className = '';
+    go.disabled = true;
+    fetch('/api/setup/giphy', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        token: document.getElementById('token').value.trim(),
+        key: document.getElementById('key').value.trim()
+      })
+    }).then(function (res) {
+      return res.json().then(function (data) { return { ok: res.ok, data: data }; });
+    }).then(function (res) {
+      if (res.ok && res.data && res.data.ok) {
+        out.className = 'ok';
+        out.textContent = 'اتحفظ. اقفل الصفحة وارجع للتطبيق.';
+        form.reset();
+      } else {
+        out.className = 'bad';
+        out.textContent = (res.data && res.data.error && res.data.error.message) || 'ما اتحفظش، جرب تاني.';
+      }
+    }).catch(function () {
+      out.className = 'bad';
+      out.textContent = 'ما وصلناش للسيرفر، جرب تاني.';
+    }).then(function () { go.disabled = false; });
+  });
+})();
+</script>
+</body>
+</html>

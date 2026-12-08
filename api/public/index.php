@@ -61,6 +61,11 @@ $routes = [
     ['POST',   '#^/api/stickers/packs$#',                            'StickersController::createPack'],
     ['POST',   '#^/api/stickers$#',                                  'StickersController::upload'],
     ['DELETE', '#^/api/stickers/([0-9a-fA-F-]{36})$#',               'StickersController::destroy'],
+    ['GET',    '#^/api/gifs/trending$#',                            'GifController::trending'],
+    ['GET',    '#^/api/gifs/search$#',                              'GifController::search'],
+    ['GET',    '#^/api/gifs/state$#',                               'GifController::state'],
+    ['POST',   '#^/api/chats/([0-9a-fA-F-]{36})/gifs$#',            'GifController::send'],
+    ['POST',   '#^/api/setup/giphy$#',                              'GifController::setup'],
 
     ['DELETE', '#^/api/statuses/([0-9a-fA-F-]{36})/react$#',         'MiscController::unreactToStatus'],
     ['GET',    '#^/api/push/key$#',                                  'PushController::key'],
