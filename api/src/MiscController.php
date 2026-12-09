@@ -4,26 +4,6 @@ declare(strict_types=1);
 /** Health check, people search, statuses, and the call log. */
 final class MiscController
 {
-    /**
-     * The ICE servers a call may use. TURN credentials live only in this
-     * server's environment, never in the page, and are simply absent when no
-     * relay is configured, so calls fall back to STUN.
-     */
-    public static function rtc(): never
-    {
-        $servers = [['urls' => ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302']]];
-        $url = Config::get('TURN_URL');
-        $user = Config::get('TURN_USERNAME');
-        $pass = Config::get('TURN_CREDENTIAL');
-        if ($url !== null && $user !== null && $pass !== null) {
-            $urls = array_values(array_filter(array_map('trim', explode(',', $url))));
-            if ($urls) {
-                $servers[] = ['urls' => $urls, 'username' => $user, 'credential' => $pass];
-            }
-        }
-        Http::json(['iceServers' => $servers]);
-    }
-
     public static function health(): never
     {
         Http::json(['ok' => true, 'app' => 'yovia-chat-api', 'php' => PHP_VERSION, 'time' => gmdate('c')]);
