@@ -124,6 +124,8 @@
     },
 
     trash: function () { return request('GET', '/api/trash'); },
+    typing: function (id) { return request('POST', '/api/chats/' + id + '/typing', {}); },
+    typingPeers: function (id) { return request('GET', '/api/chats/' + id + '/typing'); },
     restoreTrash: function (kind, id) { return request('POST', '/api/trash/restore', { kind: kind, id: id }); },
     deleteChat: function (id) { return request('DELETE', '/api/chats/' + id); },
     deleteAccount: function () { return request('DELETE', '/api/me'); },

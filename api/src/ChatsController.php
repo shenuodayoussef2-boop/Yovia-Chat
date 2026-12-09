@@ -59,6 +59,45 @@ final class ChatsController
      * Delete a chat for me only. It is not destroyed: it moves to the trash for
      * 30 days, the other side keeps it, and restoring brings it back untouched.
      */
+    /** "Someone is typing": a heartbeat that goes stale by itself after six seconds. */
+    public static function typing(string $conversationId): never
+    {
+        $me = Auth::user();
+        Db::asOwner(function (PDO $pdo) use ($conversationId, $me): void {
+            $st = $pdo->prepare('select 1 from members where conversation_id = :conv and user_id = :me');
+            $st->execute([':conv' => $conversationId, ':me' => $me['id']]);
+            if ($st->fetchColumn() === false) {
+                Http::error(404, 'not_found', 'المحادثة دي مش موجودة');
+            }
+            $up = $pdo->prepare('insert into chat_typing (conversation_id, user_id, at)
+                                 values (:conv, :me, now())
+                                 on conflict (conversation_id, user_id) do update set at = now()');
+            $up->execute([':conv' => $conversationId, ':me' => $me['id']]);
+        });
+        Http::json(['ok' => true]);
+    }
+
+    /** Everyone else in this chat who typed in the last six seconds. */
+    public static function typingPeers(string $conversationId): never
+    {
+        $me = Auth::user();
+        $names = Db::asOwner(function (PDO $pdo) use ($conversationId, $me): array {
+            $st = $pdo->prepare('select 1 from members where conversation_id = :conv and user_id = :me');
+            $st->execute([':conv' => $conversationId, ':me' => $me['id']]);
+            if ($st->fetchColumn() === false) {
+                Http::error(404, 'not_found', 'المحادثة دي مش موجودة');
+            }
+            $rows = $pdo->prepare("select p.display_name
+                                   from chat_typing t join profiles p on p.id = t.user_id
+                                   where t.conversation_id = :conv and t.user_id <> :me
+                                     and t.at > now() - interval '6 seconds'
+                                   order by t.at desc limit 4");
+            $rows->execute([':conv' => $conversationId, ':me' => $me['id']]);
+            return array_map(static fn(array $r): string => (string) $r['display_name'], $rows->fetchAll());
+        });
+        Http::json(['typing' => $names]);
+    }
+
     public static function destroy(string $conversationId): never
     {
         $me = Auth::user();

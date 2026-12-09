@@ -175,6 +175,34 @@
     return 'آخر ظهور قريب';
   }
 
+  /* "typing…" under the chat name: we send a heartbeat while there is text in
+     the box, and read the other side's heartbeat on the normal poll. */
+  var typingSentAt = 0;
+
+  function pollTyping(conv) {
+    if (!conv || !conv.server || !YoviaApi.typingPeers) return;
+    YoviaApi.typingPeers(conv.id).then(function (res) {
+      if (!currentId || currentId !== conv.id) return;
+      showTyping(conv, (res && res.typing) || []);
+    }).catch(function () {});
+  }
+
+  function showTyping(conv, names) {
+    if (!threadStatus) return;
+    if (!names.length) { threadStatus.textContent = threadStatusText(conv); return; }
+    threadStatus.textContent = names.length === 1
+      ? names[0] + ' بيكتب…'
+      : names.slice(0, 2).join('، ') + ' بيكتبوا…';
+  }
+
+  function pingTyping() {
+    var conv = currentId ? find(currentId) : null;
+    if (!conv || !conv.server || !YoviaApi.typing) return;
+    if (Date.now() - typingSentAt < 3000) return;
+    typingSentAt = Date.now();
+    YoviaApi.typing(conv.id).catch(function () {});
+  }
+
   function membersLabel(conv) {
     var n = (conv.members || []).length;
     return n ? n + ' أعضاء' : 'جروب';
@@ -1614,6 +1642,12 @@
       window.location.hash = '#/chat/' + res.conversation_id;
     }).catch(function (err) {
       toast((err && err.message) || 'مش قادر أفتح المحادثة');
+    });
+  }
+
+  if (composerInput) {
+    composerInput.addEventListener('input', function () {
+      if (composerInput.value.trim() !== '') pingTyping();
     });
   }
 
@@ -4069,6 +4103,7 @@
       tick++;
       var conv = currentId ? find(currentId) : null;
       if (conv && conv.server) loadMessages(conv, true).catch(function () {});
+      if (conv && conv.server) pollTyping(conv);
       if (tick % 2 === 0) pollChats();
       if (tick % 10 === 0) loadStatuses();
     }, 3000);

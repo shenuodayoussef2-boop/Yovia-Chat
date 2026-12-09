@@ -709,6 +709,8 @@
     [/^(\d+(?:\.\d+)?) ساعة$/, '$1 h'],
     [/^(\d+(?:\.\d+)?) كيلو$/, '$1 KB'],
     [/^(\d+(?:\.\d+)?) ميجا$/, '$1 MB'],
+    [/^(.+) بيكتب…$/, function (m) { return m[1] + ' is typing…'; }],
+    [/^(.+) بيكتبوا…$/, function (m) { return m[1] + ' are typing…'; }],
     [/^(.+) · (.+)$/, function (m) { return translate(m[1]) + ' · ' + translate(m[2]); }]
   ];
 
