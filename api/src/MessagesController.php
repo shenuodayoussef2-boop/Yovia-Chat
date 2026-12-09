@@ -237,8 +237,8 @@ final class MessagesController
             Http::error(422, 'no_file', 'مفيش صورة مرفوعة');
         }
         $file = $_FILES['file'];
-        if ((int) $file['size'] > 5 * 1024 * 1024) {
-            Http::error(422, 'too_big', 'الصورة أكبر من 5 ميجا');
+        if ((int) $file['size'] > 4 * 1024 * 1024) {
+            Http::error(422, 'too_big', 'الصورة أكبر من 4 ميجا، جرب صورة أصغر');
         }
         $info = @getimagesize((string) $file['tmp_name']);
         if ($info === false) {
@@ -311,8 +311,10 @@ final class MessagesController
         if ($size <= 0) {
             Http::error(422, 'empty_file', 'الملف فاضي');
         }
-        if ($size > 25 * 1024 * 1024) {
-            Http::error(422, 'too_big', 'الملف أكبر من 25 ميجا، جرب ملف أصغر');
+        // 4 MB: the host rejects request bodies over about 4.5 MB before our code
+        // runs, so anything larger has to be refused here with a clear message.
+        if ($size > 4 * 1024 * 1024) {
+            Http::error(422, 'too_big', 'الملف أكبر من 4 ميجا، جرب ملف أصغر');
         }
 
         $name = self::safeFileName((string) ($file['name'] ?? 'file'));

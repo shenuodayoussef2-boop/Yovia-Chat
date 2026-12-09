@@ -3004,6 +3004,7 @@
   function sendImage(file) {
     var conv = find(currentId);
     if (!conv) return;
+    if (file.size > 4 * 1024 * 1024) { toast('الصورة أكبر من 4 ميجا، جرب صورة أصغر'); return; }
     if (server.on && conv.server && window.YoviaApi) {
       toast('بتبعت الصورة…');
       YoviaApi.sendImage(conv.id, file, '', replyTarget ? replyTarget.id : null).then(function () {
@@ -3080,8 +3081,8 @@
       toast('المرفقات بتحتاج تكون متوصل بالحساب');
       return;
     }
-    if (file.size > 25 * 1024 * 1024) {
-      toast('الملف أكبر من 25 ميجا، جرب ملف أصغر');
+    if (file.size > 4 * 1024 * 1024) {
+      toast('الملف أكبر من 4 ميجا، جرب ملف أصغر');
       return;
     }
     toast('بيبعت الملف…');
