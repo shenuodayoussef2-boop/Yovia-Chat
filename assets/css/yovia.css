@@ -633,6 +633,20 @@ button.row:first-child { border-top: 0; }
   body[data-view="status"] .desk-splash,
   body[data-view="calls"] .desk-splash { display: flex; }
 
+  /* The trash is a single screen, so on a wide display it takes the whole
+     window instead of sitting in the thread column next to an empty list. */
+  body[data-view="trash"] .screen {
+    grid-template-columns: 1fr;
+    grid-template-rows: 1fr;
+    grid-template-areas: "main";
+  }
+  body[data-view="trash"] #view-chats,
+  body[data-view="trash"] #view-status,
+  body[data-view="trash"] #view-calls,
+  body[data-view="trash"] .desk-splash,
+  body[data-view="trash"] .tabbar { display: none; }
+  #view-trash { grid-area: main; min-height: 0; }
+
   .topbar { padding: 14px 18px 12px; }
   .threadbar { padding: 10px 18px 12px; }
   .thread { padding: 18px 26px 12px; }
