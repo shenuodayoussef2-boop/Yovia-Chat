@@ -5,6 +5,12 @@ declare(strict_types=1);
 final class ErrorText
 {
     private const EN = [
+        'ناقص: ' => 'missing: ',
+        'طويل أوي: ' => 'too long: ',
+        'حصلت مشكلة في قاعدة البيانات، جرب تاني' => 'The database had a problem, try again',
+        'حصلت مشكلة، جرب تاني' => 'Something went wrong, try again',
+        'المسار ده مش موجود' => 'That path does not exist',
+        'مش قادر أفتح الكاميرا' => 'Could not open the camera',
         '؟' => '?',
         'ي' => 'y',
         'حد' => 'someone',

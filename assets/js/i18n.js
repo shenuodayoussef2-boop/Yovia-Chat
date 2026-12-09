@@ -632,6 +632,46 @@
 };
   Object.keys(EXTRA).forEach(function (k) { if (!(k in EN)) EN[k] = EXTRA[k]; });
 
+  /* Second pass: the wording that was still Arabic in English mode. */
+  var MORE = {
+    "مفيش استيكرات لسه. اضغط \"أضف استيكر من جهازك\" واختار ملف webp أو png أو gif.": "No stickers yet. Tap \"Add a sticker from your device\" and pick a webp, png or gif file.",
+    "اتحفظ. اقفل الصفحة وارجع للتطبيق.": "Saved. Close the page and go back to the app.",
+    "ما وصلناش للسيرفر، جرب تاني.": "Could not reach the server, try again.",
+    "ما اتحفظش، جرب تاني.": "Not saved, try again.",
+    "مكالمات الفيديو لسه مش متوصلة": "Video calls are not connected yet",
+    "رمز QR لسه مش متوصل": "QR code is not connected yet",
+    "مش قادر أفتح الكاميرا:": "Could not open the camera:",
+    "مش قادر أفتح المايك أو الكاميرا:": "Could not open the mic or camera:",
+    "مش قادر أغيّر مخرج الصوت:": "Could not switch the audio output:",
+    "مش قادر أشارك الشاشة:": "Could not share the screen:",
+    "مش قادر أسجل الجهاز:": "Could not register the device:",
+    "الإذن مش متاح (": "Permission not available (",
+    "السيرفر رفض (": "Server refused (",
+    "السيرفر رد بـ": "Server replied with",
+    "كود ربط الجهاز": "Device link code",
+    "الاهتزاز:": "Vibration:",
+    "صامت:": "Silent:",
+    "أضف نغمة من جهازك": "Add a tone from your device",
+    "شيل نغمتك": "Remove your tone",
+    "سمّع": "Preview",
+    "اقفل": "Lock",
+    "مقفول": "Locked",
+    "شغال": "Active",
+    "يتصل": "Connecting",
+    "يرن": "Ringing",
+    "مكالمة واردة": "Incoming call",
+    "مكالمة صادرة": "Outgoing call",
+    "رد على": "Answer",
+    "بيتصل": "Calling",
+    "اتصل": "Call",
+    "بيسجل": "Recording",
+    "بتسجل": "Recording",
+    "جاري التسجيل": "Recording",
+    "الكاميرا مقفولة": "Camera off",
+    "المايك مقفول": "Mic off"
+  };
+  Object.keys(MORE).forEach(function (k) { if (!(k in EN)) EN[k] = MORE[k]; });
+
   var KEY = 'yovia-chat:lang';
   var lang = 'ar';
   try { if (localStorage.getItem(KEY) === 'en') lang = 'en'; } catch (e) {}
