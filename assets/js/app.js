@@ -506,6 +506,10 @@
     if (!conv || !text) return;
 
     if (server.on && conv.server) {
+      // One send at a time: a double tap on the button, or Enter twice, must not
+      // post the same message twice.
+      if (conv.sending) return;
+      conv.sending = true;
       var replyId = replyTarget ? replyTarget.id : null;
       var replyQuote = replyTarget ? { sender: replyTarget.sender, text: replyTarget.text, image: false, deleted: false } : null;
       addMessage(conv, text, 'out');
@@ -519,6 +523,7 @@
       var payload = { body: text };
       if (replyId) payload.reply_to_id = replyId;
       YoviaApi.send(conv.id, payload).then(function (res) {
+        conv.sending = false;
         var reply = res && res.assistant_message;
         if (reply && reply.body) {
           conv.messages.push({
@@ -536,6 +541,7 @@
         }
         return loadMessages(conv, true);
       }).catch(function () {
+        conv.sending = false;
         toast('السيرفر مش راضي يستقبل الرسالة، محفوظة عندك بس');
       });
       return;

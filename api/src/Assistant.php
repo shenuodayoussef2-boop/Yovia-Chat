@@ -62,6 +62,13 @@ final class Assistant
         if ($row === false) {
             return null;
         }
+        // Yovia answers as the message lands, so the sender's tick must not stay
+        // on one: the assistant counts as having received it and read it.
+        $ack = $pdo->prepare(
+            'update members set last_delivered_at = now(), last_read_at = now(), read_shared_at = now()
+             where conversation_id = :conv and user_id = :yovia'
+        );
+        $ack->execute([':conv' => $conversationId, ':yovia' => self::id()]);
         $row['sender_name'] = 'يوفيا';
         $row['is_assistant'] = true;
         return $row;

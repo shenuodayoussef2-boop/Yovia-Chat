@@ -137,6 +137,42 @@ final class MessagesController
             Http::error(422, 'bad_path', 'مسار الصورة مش تابع للمحادثة دي');
         }
 
+        // A double tap, an impatient retry or two tabs must not create two
+        // messages (and so two assistant replies). An identical message from the
+        // same person within a few seconds is the same send, so answer with the
+        // message that is already stored.
+        if ($stickerId === null && $replyTo === null) {
+            $dupe = Db::asUser($me['id'], function (PDO $pdo) use ($conversationId, $me, $text, $image): ?array {
+                Guard::member($pdo, $conversationId);
+                $st = $pdo->prepare(
+                    "select id, conversation_id, sender_id, body, image_path, sticker, created_at, reply_to_id
+                     from messages
+                     where conversation_id = :conv and sender_id = :sender and body = :body
+                       and coalesce(image_path, '') = coalesce(:image, '')
+                       and created_at > now() - interval '8 seconds'
+                     order by created_at desc limit 1"
+                );
+                $st->execute([
+                    ':conv' => $conversationId,
+                    ':sender' => $me['id'],
+                    ':body' => $text,
+                    ':image' => $image,
+                ]);
+                $row = $st->fetch();
+                return $row === false ? null : $row;
+            });
+            if ($dupe !== null) {
+                $dupe['sender_name'] = $me['display_name'];
+                $dupe['image_url'] = Storage::signedUrl($dupe['image_path']);
+                $dupe['sticker'] = !empty($dupe['sticker']);
+                $dupe['delivered'] = false;
+                $dupe['read'] = false;
+                $dupe['deleted'] = false;
+                $dupe['duplicate'] = true;
+                Http::json(['message' => $dupe, 'assistant_message' => null], 200);
+            }
+        }
+
         $message = Db::asUser($me['id'], function (PDO $pdo) use ($conversationId, $me, $text, $image, $replyTo, $stickerId): array {
             Guard::member($pdo, $conversationId);
             Guard::notBlocked($pdo, $conversationId, $me['id']);
