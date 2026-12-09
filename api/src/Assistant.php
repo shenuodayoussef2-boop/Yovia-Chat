@@ -27,7 +27,70 @@ final class Assistant
         return $st->fetchColumn() !== false;
     }
 
+    /** Small, fast Groq model. Short answers keep one reply cheap on the free tier. */
+    private const MODEL = 'llama-3.1-8b-instant';
+    private const MAX_TOKENS = 400;
+
+    private const SYSTEM = 'إنت يوفيا، المساعد جوه تطبيق يوفيا شات للمحادثات. '
+        . 'ردودك قصيرة وبالمصري، ٣ جمل كتير. جاوب على قد السؤال. '
+        . 'عن التطبيق: المحادثات، الحالات، المكالمات، الجروبات، الإشعارات، وأصوات التنبيه. '
+        . 'المكالمات لسه مش متوصلة بخط صوتي حقيقي والسجل بس هو الشغال. '
+        . 'لو مش متأكد من حاجة قول إنك مش متأكد، ومتخترعش معلومة. '
+        . 'متقولش إنك موديل ولا تذكر شركة تانية.';
+
+    /** Ask the model first; fall back to the built-in answers if it is not set up. */
     public static function reply(string $text): string
+    {
+        $answer = self::askModel($text);
+        return $answer ?? self::cannedReply($text);
+    }
+
+    private static function askModel(string $text): ?string
+    {
+        $key = Config::get('GROQ_API_KEY');
+        if ($key === null) {
+            return null;
+        }
+        $payload = json_encode([
+            'model' => self::MODEL,
+            'messages' => [
+                ['role' => 'system', 'content' => self::SYSTEM],
+                ['role' => 'user', 'content' => mb_substr($text, 0, 1500)],
+            ],
+            'max_tokens' => self::MAX_TOKENS,
+            'temperature' => 0.6,
+        ], JSON_UNESCAPED_UNICODE);
+        if ($payload === false) {
+            return null;
+        }
+        $ch = curl_init('https://api.groq.com/openai/v1/chat/completions');
+        curl_setopt_array($ch, [
+            CURLOPT_POST => true,
+            CURLOPT_POSTFIELDS => $payload,
+            CURLOPT_HTTPHEADER => [
+                'Authorization: Bearer ' . $key,
+                'Content-Type: application/json',
+            ],
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_CONNECTTIMEOUT => 4,
+            CURLOPT_TIMEOUT => 9,
+        ]);
+        $raw = curl_exec($ch);
+        $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+        if (!is_string($raw) || $code !== 200) {
+            error_log('yovia: model reply failed, http ' . $code);
+            return null;
+        }
+        $data = json_decode($raw, true);
+        $answer = trim((string) ($data['choices'][0]['message']['content'] ?? ''));
+        if ($answer === '') {
+            return null;
+        }
+        return mb_substr($answer, 0, 1200);
+    }
+
+    private static function cannedReply(string $text): string
     {
         $t = mb_strtolower(trim($text));
         $rules = [
