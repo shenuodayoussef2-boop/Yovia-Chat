@@ -543,6 +543,8 @@
  "<div class=\"detail-note detail-note-top\">لو حصلت مشكلة في يوفيا شات، اكتبها هنا وهتتحول لتذكرة لما الدعم يتوصل.</div>": "If something went wrong in Yovia Chat, write it here and it becomes a ticket once support is connected.",
  "افتح يوفيا شات على الموبايل، الإعدادات ← الأجهزة المرتبطة ← ربط جهاز جديد، واكتب الكود ده. الكود صالح لدقيقتين، وبيتقفل بعد أول استخدام.": "Open Yovia Chat on your phone, Settings → Linked devices → Link a new device, and type this code. The code is good for two minutes and locks after the first use.",
  "اللي بيتبعت فعلاً: علامة القراءة بتوصل للطرف التاني لما تقرا، وآخر ظهور بيتشاف في المحادثة. اقفل أي واحد فيهم وهيتوقف على السيرفر، مش على الشاشة بس.": "What actually goes out: a read mark reaches the other person when you read, and last seen shows in the chat. Turn either off and it stops on the server, not just on the screen.",
+ "اللغة": "Language",
+ "الاختيار بيتحفظ على الجهاز ده": "The choice is saved on this device",
  "الباسورد الحالي": "Current password",
  "تأكيد الباسورد الجديد": "Confirm the new password",
  "الكود (8 حروف وأرقام)": "Code (8 letters and numbers)",
