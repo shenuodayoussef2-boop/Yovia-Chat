@@ -105,7 +105,6 @@
     openDirect: function (userId) { return request('POST', '/api/chats/direct', { user_id: userId }); },
     createGroup: function (body) { return request('POST', '/api/chats/group', body); },
     markRead: function (id) { return request('POST', '/api/chats/' + id + '/read'); },
-  rtcConfig: function () { return request('GET', '/api/rtc-config'); },
     deleteMessage: function (id, messageId, scope) {
       return request('DELETE', '/api/chats/' + id + '/messages/' + messageId + (scope === 'all' ? '?scope=all' : ''));
     },
