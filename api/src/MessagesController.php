@@ -267,7 +267,8 @@ final class MessagesController
         Storage::put($path, $bytes, $mime);
 
         $body = trim((string) ($_POST['body'] ?? ''));
-        $message = Db::asUser($me['id'], function (PDO $pdo) use ($conversationId, $me, $path, $body, $replyTo): array {
+        try {
+            $message = Db::asUser($me['id'], function (PDO $pdo) use ($conversationId, $me, $path, $body, $replyTo): array {
             $st = $pdo->prepare(
                 'insert into messages (conversation_id, sender_id, body, image_path, reply_to_id)
                  values (:conv, :sender, :body, :image, :reply)
@@ -280,12 +281,16 @@ final class MessagesController
                 ':image' => $path,
                 ':reply' => $replyTo,
             ]);
-            $row = $st->fetch() ?: [];
-            if ($replyTo !== null && $row !== []) {
-                $row['reply'] = self::replyPreview($pdo, $replyTo);
-            }
-            return $row;
-        });
+                $row = $st->fetch() ?: [];
+                if ($replyTo !== null && $row !== []) {
+                    $row['reply'] = self::replyPreview($pdo, $replyTo);
+                }
+                return $row;
+            });
+        } catch (Throwable $e) {
+            Storage::remove($path);
+            throw $e;
+        }
 
         $message['sender_name'] = $me['display_name'];
         $message['image_url'] = Storage::signedUrl($message['image_path'] ?? null);
@@ -351,28 +356,34 @@ final class MessagesController
         Storage::put($path, (string) file_get_contents((string) $file['tmp_name']), $mime);
 
         $body = trim((string) ($_POST['body'] ?? ''));
-        $message = Db::asUser($me['id'], function (PDO $pdo) use ($conversationId, $me, $path, $body, $replyTo, $name, $mime, $size): array {
-            $st = $pdo->prepare(
+        try {
+            $message = Db::asUser($me['id'], function (PDO $pdo) use ($conversationId, $me, $path, $body, $replyTo, $name, $mime, $size): array {
+                $st = $pdo->prepare(
                 'insert into messages (conversation_id, sender_id, body, file_path, file_name, file_mime, file_size, reply_to_id)
                  values (:conv, :sender, :body, :path, :name, :mime, :size, :reply)
                  returning id, conversation_id, sender_id, body, file_path, file_name, file_mime, file_size, created_at, reply_to_id'
             );
-            $st->execute([
-                ':conv' => $conversationId,
-                ':sender' => $me['id'],
-                ':body' => $body,
-                ':path' => $path,
-                ':name' => $name,
-                ':mime' => $mime,
-                ':size' => $size,
-                ':reply' => $replyTo,
-            ]);
-            $row = $st->fetch() ?: [];
-            if ($replyTo !== null && $row !== []) {
-                $row['reply'] = self::replyPreview($pdo, $replyTo);
-            }
-            return $row;
-        });
+                $st->execute([
+                    ':conv' => $conversationId,
+                    ':sender' => $me['id'],
+                    ':body' => $body,
+                    ':path' => $path,
+                    ':name' => $name,
+                    ':mime' => $mime,
+                    ':size' => $size,
+                    ':reply' => $replyTo,
+                ]);
+                $row = $st->fetch() ?: [];
+                if ($replyTo !== null && $row !== []) {
+                    $row['reply'] = self::replyPreview($pdo, $replyTo);
+                }
+                return $row;
+            });
+        } catch (Throwable $e) {
+            // The row never landed, so the stored file would be orphaned.
+            Storage::remove($path);
+            throw $e;
+        }
 
         $message['sender_name'] = $me['display_name'];
         $message['image_url'] = null;
