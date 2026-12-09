@@ -1282,3 +1282,10 @@ body #status-views-sheet { z-index: 55; }
 
 /* the hidden attribute must always win over layout display rules */
 [hidden] { display: none !important; }
+
+/* recovery codes and the unverified-number note */
+.recovery-codes { display: grid; gap: 6px; margin: 12px 0; direction: ltr; }
+.recovery-code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .08em;
+  background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.12); border-radius: 10px;
+  padding: 8px 12px; text-align: center; font-size: 15px; color: #fff; }
+.profile-note { font-size: 12px; color: #f0b95a; margin-top: 2px; }

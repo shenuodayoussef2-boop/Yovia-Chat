@@ -669,6 +669,12 @@
     var profilePhone = document.getElementById('profile-phone');
     if (profilePhone) {
       profilePhone.textContent = (state.session && state.session.phone) || '';
+      var phoneNote = document.getElementById('profile-phone-note');
+      if (phoneNote) {
+        var hasNumber = !!(state.session && state.session.phone);
+        phoneNote.textContent = !hasNumber ? '' : (state.session.phone_verified ? '' : 'الرقم ده مش متوثق');
+        phoneNote.hidden = !phoneNote.textContent;
+      }
       var profileName = document.getElementById('profile-name');
       if (profileName) {
         profileName.textContent =
@@ -2468,6 +2474,10 @@
     if (authLinkStep) authLinkStep.hidden = true;
     if (authSetStep) authSetStep.hidden = true;
     if (authRegisterStep) authRegisterStep.hidden = true;
+    var recStep = document.getElementById('auth-recover-step');
+    if (recStep) recStep.hidden = true;
+    var codesStep = document.getElementById('auth-codes-step');
+    if (codesStep) codesStep.hidden = true;
     authPhoneStep.hidden = false;
     authErr.hidden = true;
     if (setErr) setErr.hidden = true;
@@ -2504,6 +2514,7 @@
       phone: (res.user && res.user.phone) || authPhone.value,
       display_name: (res.user && res.user.display_name) || '',
       username: (res.user && res.user.username) || '',
+      phone_verified: !!(res.user && res.user.phone_verified),
       id: (res.user && res.user.id) || '',
       at: Date.now(),
       server: true
@@ -2526,18 +2537,123 @@
     });
   }
 
+  /* The login field takes a number or a username: the username is the identity,
+     a number is only a label until it has been proven. */
+  function identifierValue() {
+    var raw = String(authPhone.value || '').trim().replace(/^@/, '');
+    if (!raw) return null;
+    if (/[A-Za-z_]/.test(raw)) return raw;
+    var digits = digitsOf(raw);
+    if (digits.length < 8) return null;
+    return '+' + digitsOf(authCc.value) + digits;
+  }
+
   function doLogin() {
     if (!apiReady() || !YoviaApi.configured()) { authFail('السيرفر مش متوصل'); return; }
-    var phone = fullPhone();
-    if (!phone) return;
+    var identifier = identifierValue();
+    if (!identifier) { authFail('اكتب رقم موبايل صح أو اسم المستخدم'); authPhone.focus(); return; }
     var pass = authPassword.value;
     if (pass.length < 8) { authFail('الباسورد لازم 8 حروف على الأقل'); authPassword.focus(); return; }
     authErr.hidden = true;
-    YoviaApi.login({ phone: phone, password: pass }).then(afterLogin).catch(function (err) {
-      if (err && err.code === 'no_password') { openSetPassword(phone); return; }
-      if (err && err.code === 'no_account') { openRegister(phone, 'مفيش حساب بالرقم ده، اعمله دلوقتي'); return; }
-      if (err && err.status === 401) { authFail('الرقم أو الباسورد غلط'); authPassword.select(); return; }
+    YoviaApi.login({ identifier: identifier, password: pass }).then(afterLogin).catch(function (err) {
+      if (err && err.code === 'no_password') {
+        authFail('الحساب ده مفيش فيه باسورد، ادخل بكود استرجاع');
+        showRecover(identifier);
+        return;
+      }
+      if (err && err.code === 'no_account') {
+        if (identifier.charAt(0) === '+') { openRegister(identifier, 'مفيش حساب بالرقم ده، اعمله دلوقتي'); }
+        else { authFail('مفيش حساب باسم المستخدم ده'); }
+        return;
+      }
+      if (err && err.status === 401) { authFail('البيانات غلط، جرب تاني'); authPassword.select(); return; }
       authFail((err && err.message) || 'مش قادر أسجل دخول');
+    });
+  }
+
+  var recoveryCodesStep = document.getElementById('auth-codes-step');
+  var recoveryCodesBox = document.getElementById('recovery-codes');
+  var authRecoverStep = document.getElementById('auth-recover-step');
+  var authRecId = document.getElementById('auth-rec-id');
+  var authRecCode = document.getElementById('auth-rec-code');
+  var authRecPass = document.getElementById('auth-rec-pass');
+  var authRecErr = document.getElementById('auth-rec-err');
+
+  function showRecoveryCodes(codes) {
+    if (!recoveryCodesStep || !recoveryCodesBox || !codes || !codes.length) return;
+    auth.hidden = false;
+    authPhoneStep.hidden = true;
+    if (authRegisterStep) authRegisterStep.hidden = true;
+    if (authSetStep) authSetStep.hidden = true;
+    if (authRecoverStep) authRecoverStep.hidden = true;
+    if (authLinkStep) authLinkStep.hidden = true;
+    recoveryCodesBox.innerHTML = '';
+    codes.forEach(function (code) {
+      var row = document.createElement('div');
+      row.className = 'recovery-code';
+      row.textContent = code;
+      recoveryCodesBox.appendChild(row);
+    });
+    recoveryCodesStep.hidden = false;
+  }
+
+  function showRecover(prefill) {
+    if (!authRecoverStep) return;
+    auth.hidden = false;
+    authPhoneStep.hidden = true;
+    if (authRegisterStep) authRegisterStep.hidden = true;
+    if (authSetStep) authSetStep.hidden = true;
+    if (recoveryCodesStep) recoveryCodesStep.hidden = true;
+    if (authLinkStep) authLinkStep.hidden = true;
+    authRecoverStep.hidden = false;
+    authRecId.value = prefill || identifierValue() || '';
+    authRecCode.value = '';
+    authRecPass.value = '';
+    authRecErr.hidden = true;
+    setTimeout(function () { (authRecId.value ? authRecCode : authRecId).focus(); }, 60);
+  }
+
+  function submitRecover() {
+    var identifier = String(authRecId.value || '').trim();
+    var code = String(authRecCode.value || '').trim();
+    var pass = String(authRecPass.value || '');
+    if (!identifier) { authRecErr.textContent = 'اكتب رقمك أو اسم المستخدم'; authRecErr.hidden = false; return; }
+    if (!code) { authRecErr.textContent = 'اكتب كود الاسترجاع'; authRecErr.hidden = false; return; }
+    if (pass.length < 8) { authRecErr.textContent = 'الباسورد الجديد لازم 8 حروف على الأقل'; authRecErr.hidden = false; return; }
+    authRecErr.hidden = true;
+    YoviaApi.recover({ identifier: identifier, code: code, new_password: pass }).then(function (res) {
+      authRecPass.value = '';
+      authRecCode.value = '';
+      afterLogin(res);
+    }).catch(function (err) {
+      authRecErr.textContent = (err && err.message) || 'مش قادر أسترجع الحساب';
+      authRecErr.hidden = false;
+    });
+  }
+
+  if (document.getElementById('auth-forgot')) {
+    document.getElementById('auth-forgot').addEventListener('click', function () { showRecover(''); });
+  }
+  if (document.getElementById('auth-rec-save')) {
+    document.getElementById('auth-rec-save').addEventListener('click', submitRecover);
+  }
+  if (document.getElementById('auth-rec-back')) {
+    document.getElementById('auth-rec-back').addEventListener('click', showAuth);
+  }
+  if (document.getElementById('auth-codes-done')) {
+    document.getElementById('auth-codes-done').addEventListener('click', function () {
+      if (recoveryCodesStep) recoveryCodesStep.hidden = true;
+      auth.hidden = true;
+    });
+  }
+  if (document.getElementById('auth-codes-copy')) {
+    document.getElementById('auth-codes-copy').addEventListener('click', function () {
+      var text = Array.prototype.map.call(recoveryCodesBox.querySelectorAll('.recovery-code'), function (n) { return n.textContent; }).join('\n');
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(function () { toast('الأكواد اتنسخت'); }).catch(function () { toast('مش قادر أنسخ، اكتبهم بإيدك'); });
+      } else {
+        toast('مش قادر أنسخ، اكتبهم بإيدك');
+      }
     });
   }
 
@@ -2560,7 +2676,9 @@
     var uname = authRegUsername.value.trim().replace(/^@/, '');
     if (uname) body.username = uname;
     authRegErr.hidden = true;
-    YoviaApi.register(body).then(afterLogin).catch(function (err) {
+    YoviaApi.register(body).then(function (res) {
+      return afterLogin(res).then(function () { showRecoveryCodes(res.recovery_codes); });
+    }).catch(function (err) {
       if (err && err.code === 'username_taken') { regFail('اسم المستخدم ده محجوز، جرب غيره'); authRegUsername.focus(); return; }
       if (err && err.code === 'phone_taken') { regFail('الرقم ده متسجل قبل كده، ارجع وسجل دخول بالباسورد'); return; }
       regFail((err && err.message) || 'مش قادر أعمل الحساب');

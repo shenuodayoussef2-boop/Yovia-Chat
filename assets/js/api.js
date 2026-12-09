@@ -81,6 +81,7 @@
     login: function (body) { return request('POST', '/api/auth/login', body); },
     setPassword: function (body) { return request('POST', '/api/auth/set-password', body); },
     changePassword: function (body) { return request('POST', '/api/auth/change-password', body); },
+    recover: function (body) { return request('POST', '/api/auth/recover', body); },
 
     deviceSession: function () { return request('POST', '/api/devices/session'); },
     devices: function () { return request('GET', '/api/devices'); },

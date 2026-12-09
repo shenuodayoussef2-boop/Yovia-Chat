@@ -34,7 +34,8 @@ final class Auth
         $id = (string) $claims['sub'];
         $row = Db::asUser($id, function (PDO $pdo) use ($id): ?array {
             $st = $pdo->prepare('select id, phone, display_name, username, avatar_path, is_assistant,
-                                        last_seen_at, read_receipts, last_seen_visible, created_at
+                                        last_seen_at, read_receipts, last_seen_visible, created_at,
+                                        (phone_verified_at is not null) as phone_verified
                                  from profiles where id = :id');
             $st->execute([':id' => $id]);
             $row = $st->fetch();

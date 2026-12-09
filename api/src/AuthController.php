@@ -21,8 +21,11 @@ final class AuthController
 
         $userId = self::uuid();
         $hash = password_hash($password, PASSWORD_DEFAULT);
+        // Handed to the person once, at sign-up, and never shown again. They are
+        // the only free way back into an account: no SMS gateway, no email.
+        $codes = self::newRecoveryCodes(8);
 
-        Db::asOwner(function (PDO $pdo) use ($userId, $phone, $name, $hash, $username): void {
+        Db::asOwner(function (PDO $pdo) use ($userId, $phone, $name, $hash, $username, $codes): void {
             $check = $pdo->prepare('select 1 from profiles where phone = :phone');
             $check->execute([':phone' => $phone]);
             if ($check->fetchColumn() !== false) {
@@ -38,43 +41,58 @@ final class AuthController
             $st->execute([':id' => $userId, ':phone' => $phone, ':name' => $name, ':username' => $handle]);
             $st = $pdo->prepare('insert into auth_credentials (user_id, password_hash) values (:id, :hash)');
             $st->execute([':id' => $userId, ':hash' => $hash]);
+            self::storeRecoveryCodes($pdo, $userId, $codes);
         });
 
         // People come first: no assistant chat is seeded. Yovia is an ordinary
         // official account people can find by its username.
 
         $profile = self::profile($userId);
-        Http::json(['token' => Auth::tokenFor($userId), 'user' => $profile], 201);
+        Http::json(['token' => Auth::tokenFor($userId), 'user' => $profile, 'recovery_codes' => $codes], 201);
     }
 
     public static function login(): never
     {
         $body = Http::body();
-        $phone = Auth::normalizePhone(Http::requireString($body, 'phone', 20));
+        // One field takes either the number or the username. The username is the
+        // real identity: a number on its own is only a label until it is proven.
+        $identifier = trim((string) ($body['identifier'] ?? $body['phone'] ?? ''));
         $password = (string) ($body['password'] ?? '');
 
-        $row = Db::asOwner(function (PDO $pdo) use ($phone): ?array {
-            $st = $pdo->prepare(
-                'select p.id, c.password_hash from profiles p
-                 left join auth_credentials c on c.user_id = p.id
-                 where p.phone = :phone'
-            );
-            $st->execute([':phone' => $phone]);
+        if ($identifier === '') {
+            Http::error(422, 'bad_identifier', 'اكتب رقمك أو اسم المستخدم');
+        }
+
+        $found = Db::asOwner(function (PDO $pdo) use ($identifier): array {
+            $looksPhone = preg_match('/^\+?[0-9][0-9 ()\-]*$/', $identifier) === 1;
+            $sql = $looksPhone
+                ? 'select p.id, c.password_hash from profiles p
+                   left join auth_credentials c on c.user_id = p.id
+                   where p.phone = :v'
+                : 'select p.id, c.password_hash from profiles p
+                   left join auth_credentials c on c.user_id = p.id
+                   where lower(p.username) = lower(:v)';
+            $st = $pdo->prepare($sql);
+            $st->execute([':v' => $looksPhone ? Auth::normalizePhone($identifier) : ltrim($identifier, '@')]);
             $row = $st->fetch();
-            return $row === false ? null : $row;
+            return ['row' => $row === false ? null : $row, 'phone' => $looksPhone];
         });
 
+        $row = $found['row'];
         if ($row === null) {
             // Distinct code so the app can send him to "حساب جديد" instead of
             // leaving him stuck on a wrong-password message.
-            Http::error(401, 'no_account', 'مفيش حساب بالرقم ده، اضغط حساب جديد');
+            Http::error(401, 'no_account', $found['phone']
+                ? 'مفيش حساب بالرقم ده، اضغط حساب جديد'
+                : 'مفيش حساب باسم المستخدم ده');
         }
-        // An account from before passwords existed: let it set one, once.
+        // An account from before passwords existed: it needs a recovery code, not
+        // a typed number, because a number proves nothing on its own.
         if ($row['password_hash'] === null) {
-            Http::error(401, 'no_password', 'الحساب ده محتاج تعمل باسورد الأول');
+            Http::error(401, 'no_password', 'الحساب ده مفيش فيه باسورد، استخدم كود استرجاع');
         }
         if (!password_verify($password, (string) $row['password_hash'])) {
-            Http::error(401, 'bad_login', 'الرقم أو الباسورد غلط');
+            Http::error(401, 'bad_login', 'البيانات غلط');
         }
 
         Db::asUser((string) $row['id'], function (PDO $pdo) use ($row): void {
@@ -91,8 +109,16 @@ final class AuthController
      */
     public static function setPassword(): never
     {
+        // Knowing a number is not proof of owning it. This used to mint a session
+        // for whatever number was typed, which let anyone take an account over.
+        // Now only the account itself, already signed in on a device, can set its
+        // first password; everyone else needs a recovery code.
+        $me = Auth::user();
         $body = Http::body();
         $phone = Auth::normalizePhone(Http::requireString($body, 'phone', 20));
+        if (($me['phone'] ?? null) === null || Auth::normalizePhone((string) $me['phone']) !== $phone) {
+            Http::error(403, 'phone_unverified', 'الرقم ده مش متأكد إنه بتاعك، استخدم كود استرجاع');
+        }
         $password = (string) ($body['password'] ?? '');
         if (strlen($password) < 8) {
             Http::error(422, 'weak_password', 'الباسورد لازم 8 حروف على الأقل');
@@ -195,7 +221,32 @@ final class AuthController
             Http::error(422, 'bad_path', 'مسار الصورة لازم يبدأ بمعرفك');
         }
 
-        $user = Db::asUser($me['id'], function (PDO $pdo) use ($me, $name, $avatar, $username, $readReceipts, $lastSeenVisible): array {
+        // A number can be changed, but only by the account itself (current
+        // password) and it starts out unverified.
+        $phone = null;
+        if (array_key_exists('phone', $body)) {
+            $phone = Auth::normalizePhone(Http::requireString($body, 'phone', 20));
+            $current = (string) ($body['current_password'] ?? '');
+            $check = Db::asOwner(function (PDO $pdo) use ($me, $phone, $current): string {
+                $st = $pdo->prepare('select password_hash from auth_credentials where user_id = :id');
+                $st->execute([':id' => $me['id']]);
+                $hash = $st->fetchColumn();
+                if ($hash === false || $hash === null || !password_verify($current, (string) $hash)) {
+                    return 'bad_current';
+                }
+                $free = $pdo->prepare('select 1 from profiles where phone = :phone and id <> :id');
+                $free->execute([':phone' => $phone, ':id' => $me['id']]);
+                return $free->fetchColumn() === false ? 'ok' : 'phone_taken';
+            });
+            if ($check === 'bad_current') {
+                Http::error(401, 'bad_current', 'لازم تكتب الباسورد الحالي عشان تغيّر الرقم');
+            }
+            if ($check === 'phone_taken') {
+                Http::error(409, 'phone_taken', 'الرقم ده متسجل لحساب تاني');
+            }
+        }
+
+        $user = Db::asUser($me['id'], function (PDO $pdo) use ($me, $name, $avatar, $username, $readReceipts, $lastSeenVisible, $phone): array {
             if ($username !== null) {
                 self::assertUsernameFree($pdo, $username, (string) $me['id']);
             }
@@ -221,10 +272,16 @@ final class AuthController
                 $sets[] = 'last_seen_visible = :last_seen_visible';
                 $params[':last_seen_visible'] = $lastSeenVisible ? 'true' : 'false';
             }
+            if ($phone !== null) {
+                $sets[] = 'phone = :phone';
+                $params[':phone'] = $phone;
+                $sets[] = 'phone_verified_at = null';
+            }
             $sql = 'update profiles set ' . implode(', ', $sets) . '
                     where id = :id
                     returning id, phone, display_name, username, avatar_path, is_assistant, last_seen_at,
-                              read_receipts, last_seen_visible, created_at';
+                              read_receipts, last_seen_visible, created_at,
+                              (phone_verified_at is not null) as phone_verified';
             $st = $pdo->prepare($sql);
             $st->execute($params);
             return $st->fetch() ?: $me;
@@ -238,7 +295,8 @@ final class AuthController
         return Db::asUser($userId, function (PDO $pdo) use ($userId): array {
             $st = $pdo->prepare(
                 'select id, phone, display_name, username, avatar_path, is_assistant, last_seen_at,
-                        read_receipts, last_seen_visible, created_at
+                        read_receipts, last_seen_visible, created_at,
+                        (phone_verified_at is not null) as phone_verified
                  from profiles where id = :id'
             );
             $st->execute([':id' => $userId]);
@@ -284,6 +342,104 @@ final class AuthController
             }
             $n++;
             $candidate = substr($base, 0, 20 - strlen((string) $n)) . $n;
+        }
+    }
+
+    /**
+     * Back into an account with one of the recovery codes from sign-up. Free and
+     * self-contained: nothing has to be sent anywhere, so no SMS or email bill.
+     */
+    public static function recover(): never
+    {
+        $body = Http::body();
+        $identifier = trim((string) ($body['identifier'] ?? $body['phone'] ?? ''));
+        $code = (string) ($body['code'] ?? '');
+        $next = (string) ($body['new_password'] ?? '');
+
+        if ($identifier === '') {
+            Http::error(422, 'bad_identifier', 'اكتب رقمك أو اسم المستخدم');
+        }
+        if (preg_replace('/[^A-Za-z0-9]/', '', $code) === '') {
+            Http::error(422, 'bad_code', 'اكتب كود الاسترجاع');
+        }
+        if (strlen($next) < 8) {
+            Http::error(422, 'weak_password', 'الباسورد الجديد لازم 8 حروف على الأقل');
+        }
+
+        $hash = self::codeHash($code);
+        $result = Db::asOwner(function (PDO $pdo) use ($identifier, $hash, $next): array {
+            $looksPhone = preg_match('/^\+?[0-9][0-9 ()\-]*$/', $identifier) === 1;
+            $sql = $looksPhone
+                ? 'select id, recovery_fails, recovery_locked_until from profiles where phone = :v'
+                : 'select id, recovery_fails, recovery_locked_until from profiles where lower(username) = lower(:v)';
+            $st = $pdo->prepare($sql);
+            $st->execute([':v' => $looksPhone ? Auth::normalizePhone($identifier) : ltrim($identifier, '@')]);
+            $row = $st->fetch();
+            if ($row === false) {
+                return ['error' => 'no_account'];
+            }
+            if ($row['recovery_locked_until'] !== null && strtotime((string) $row['recovery_locked_until']) > time()) {
+                return ['error' => 'locked'];
+            }
+            $find = $pdo->prepare('select id from recovery_codes where user_id = :id and code_hash = :h and used_at is null');
+            $find->execute([':id' => $row['id'], ':h' => $hash]);
+            $codeId = $find->fetchColumn();
+            if ($codeId === false) {
+                $fails = ((int) $row['recovery_fails']) + 1;
+                $lock = $fails >= 10 ? date('Y-m-d H:i:sP', time() + 900) : null;
+                $up = $pdo->prepare('update profiles set recovery_fails = :f, recovery_locked_until = :l where id = :id');
+                $up->execute([':f' => $fails, ':l' => $lock, ':id' => $row['id']]);
+                return ['error' => 'bad_code'];
+            }
+            $used = $pdo->prepare('update recovery_codes set used_at = now() where id = :id');
+            $used->execute([':id' => $codeId]);
+            $reset = $pdo->prepare('update profiles set recovery_fails = 0, recovery_locked_until = null where id = :id');
+            $reset->execute([':id' => $row['id']]);
+            $save = $pdo->prepare('insert into auth_credentials (user_id, password_hash) values (:id, :h)
+                                   on conflict (user_id) do update set password_hash = excluded.password_hash, updated_at = now()');
+            $save->execute([':id' => $row['id'], ':h' => password_hash($next, PASSWORD_DEFAULT)]);
+            return ['id' => (string) $row['id']];
+        });
+
+        if (isset($result['error'])) {
+            if ($result['error'] === 'no_account') {
+                Http::error(404, 'no_account', 'مفيش حساب بالبيانات دي');
+            }
+            if ($result['error'] === 'locked') {
+                Http::error(429, 'locked', 'حاولت كتير، استنى ربع ساعة وجرب تاني');
+            }
+            Http::error(401, 'bad_code', 'الكود غلط أو اتستخدم قبل كده');
+        }
+
+        Http::json(['token' => Auth::tokenFor($result['id']), 'user' => self::profile($result['id'])]);
+    }
+
+    /** Eight one-time codes, shaped to be easy to read out and to type back. */
+    private static function newRecoveryCodes(int $count): array
+    {
+        $alphabet = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+        $codes = [];
+        for ($i = 0; $i < $count; $i++) {
+            $raw = '';
+            for ($j = 0; $j < 10; $j++) {
+                $raw .= $alphabet[random_int(0, strlen($alphabet) - 1)];
+            }
+            $codes[] = substr($raw, 0, 5) . '-' . substr($raw, 5);
+        }
+        return $codes;
+    }
+
+    /** Only the hash is kept, so a database leak does not hand out accounts. */
+    private static function codeHash(string $code): string
+    {
+        return hash('sha256', strtoupper(preg_replace('/[^A-Za-z0-9]/', '', $code) ?? ''));
+    }
+
+    private static function storeRecoveryCodes(PDO $pdo, string $userId, array $codes): void
+    {
+        $st = $pdo->prepare('insert into recovery_codes (user_id, code_hash) values (:id, :h)');
+        foreach ($codes as $code) {
+            $st->execute([':id' => $userId, ':h' => self::codeHash($code)]);
         }
     }
 
