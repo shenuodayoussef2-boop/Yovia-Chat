@@ -1279,3 +1279,6 @@ body #status-views-sheet { z-index: 55; }
   color: #f0b4b4; font-size: 12.5px; }
 .blocked-note button { border: 1px solid rgba(229,72,77,.5); background: none; color: #ffb4b4;
   border-radius: 999px; padding: 6px 12px; font-family: inherit; font-size: 12px; cursor: pointer; }
+
+/* the hidden attribute must always win over layout display rules */
+[hidden] { display: none !important; }
