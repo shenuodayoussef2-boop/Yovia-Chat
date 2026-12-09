@@ -18,20 +18,24 @@ final class TrashController
         $data = Db::asUser($me['id'], function (PDO $pdo) use ($me): array {
             $messages = $pdo->prepare(
                 "select m.id, m.conversation_id, m.body, m.image_path, m.file_name, m.file_mime,
-                        m.deleted_at,
+                        coalesce(m.deleted_at, h.created_at) as deleted_at,
+                        case when m.deleted_at is not null then 'all' else 'me' end as scope,
                         coalesce(nullif(c.title, ''), other.display_name, 'محادثة') as chat_name
                  from messages m
                  join conversations c on c.id = m.conversation_id
                  join members me on me.conversation_id = c.id and me.user_id = :me
+                 left join message_hides h on h.message_id = m.id and h.user_id = :me_hide
                  left join lateral (
                    select p.display_name from members m2 join profiles p on p.id = m2.user_id
                    where m2.conversation_id = c.id and m2.user_id <> :me_other limit 1
                  ) other on true
-                 where m.sender_id = :me_sender and m.deleted_at is not null
-                 order by m.deleted_at desc
+                 where (m.deleted_at is not null and m.sender_id = :me_sender)
+                    or (m.deleted_at is null and h.user_id is not null)
+                 order by coalesce(m.deleted_at, h.created_at) desc
                  limit 100"
             );
-            $messages->execute([':me' => $me['id'], ':me_other' => $me['id'], ':me_sender' => $me['id']]);
+            $messages->execute([':me' => $me['id'], ':me_hide' => $me['id'],
+                                ':me_other' => $me['id'], ':me_sender' => $me['id']]);
 
             $chats = $pdo->prepare(
                 "select c.id, c.kind, c.title, me.deleted_at,
@@ -89,6 +93,13 @@ final class TrashController
         // this row, so the ownership check stays inside the statement itself.
         $ok = Db::asOwner(function (PDO $pdo) use ($me, $kind, $id): bool {
             if ($kind === 'message') {
+                // Deleted for me only: the message itself was never touched, so
+                // putting it back just lifts my personal hide.
+                $st = $pdo->prepare('delete from message_hides where user_id = :me and message_id = :id');
+                $st->execute([':id' => $id, ':me' => $me['id']]);
+                if ($st->rowCount() > 0) {
+                    return true;
+                }
                 $st = $pdo->prepare('update messages set deleted_at = null
                                      where id = :id and sender_id = :me and deleted_at is not null');
                 $st->execute([':id' => $id, ':me' => $me['id']]);
