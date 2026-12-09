@@ -1325,3 +1325,20 @@ body #status-views-sheet { z-index: 55; }
   border-radius: 999px; padding: 5px 12px; font: inherit; font-size: 12.5px; cursor: pointer;
 }
 .lang-btn.is-on { background: var(--accent); border-color: var(--accent); color: #0b0c0f; font-weight: 600; }
+
+/* ---------------- sounds screen ---------------- */
+.snd-section { margin: 18px 0 6px; }
+.snd-title { font-size: 13px; color: var(--muted); margin: 0 4px 8px; }
+.snd-tone {
+  display: flex; align-items: center; gap: 10px; width: 100%;
+  padding: 11px 14px; border: 0; background: var(--card, #14161b); color: inherit;
+  font: inherit; text-align: start; cursor: pointer; border-bottom: 1px solid var(--hair);
+}
+.snd-tone:first-of-type { border-start-start-radius: 14px; border-start-end-radius: 14px; }
+.snd-tone:last-of-type { border-bottom: 0; border-end-start-radius: 14px; border-end-end-radius: 14px; }
+.snd-tone.is-on { background: rgba(212, 175, 55, .12); }
+.snd-tone .tick { margin-inline-start: auto; color: var(--accent); font-weight: 700; }
+.snd-play { border: 1px solid var(--hair); background: transparent; color: var(--muted); border-radius: 999px; padding: 3px 10px; font: inherit; font-size: 12px; cursor: pointer; }
+.snd-add { margin: 10px 4px 0; display: flex; gap: 8px; flex-wrap: wrap; }
+.snd-btn { border: 1px solid var(--hair); background: transparent; color: var(--fg, #f2f2f2); border-radius: 999px; padding: 7px 14px; font: inherit; font-size: 13px; cursor: pointer; }
+.snd-note { color: var(--muted); font-size: 12px; margin: 8px 4px 0; line-height: 1.7; }

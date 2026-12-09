@@ -95,6 +95,7 @@
     calls: document.getElementById('view-calls'),
     account: document.getElementById('view-account'),
     trash: document.getElementById('view-trash'),
+    sounds: document.getElementById('view-sounds'),
     detail: document.getElementById('view-detail'),
     groupnew: document.getElementById('view-groupnew'),
     groupinfo: document.getElementById('view-groupinfo')
@@ -717,6 +718,7 @@
     currentId = null;
     if (hash === '#/account') show('account');
     else if (hash === '#/trash') { show('trash'); renderTrash(); }
+    else if (hash === '#/sounds') { show('sounds'); renderSounds(); }
     else if (hash === '#/status') show('status');
     else if (hash === '#/calls') show('calls');
     else show('chats');
@@ -3402,6 +3404,101 @@
     return wrap;
   }
 
+  /* ---------------- sounds and vibration ---------------- */
+
+  function sndToneRow(kind, id, name, custom) {
+    var cfg = YoviaSounds.get(kind);
+    var on = custom ? !!cfg.custom : (!cfg.custom && cfg.tone === id);
+    return '<button type="button" class="snd-tone' + (on ? ' is-on' : '') + '" data-snd-tone="' + kind + ':' + id + '">' +
+      '<span>' + name + '</span>' +
+      '<span class="snd-play" data-snd-play="' + kind + ':' + id + '">سمّع</span>' +
+      (on ? '<span class="tick">✓</span>' : '') +
+      '</button>';
+  }
+
+  function sndSection(kind, title, note) {
+    var cfg = YoviaSounds.get(kind);
+    var html = '<div class="snd-section"><div class="snd-title">' + title + '</div><div class="rows">';
+    YoviaSounds.tones(kind).forEach(function (t) { html += sndToneRow(kind, t.id, t.name, false); });
+    if (cfg.custom) html += sndToneRow(kind, 'custom', cfg.customName || 'تسجيلك', true);
+    html += '</div>';
+    html += '<div class="snd-add">' +
+      '<button type="button" class="snd-btn" data-snd-add="' + kind + '">أضف نغمة من جهازك</button>' +
+      (cfg.custom ? '<button type="button" class="snd-btn" data-snd-drop="' + kind + '">شيل نغمتك</button>' : '') +
+      '</div>';
+    html += '<div class="snd-add">' +
+      '<button type="button" class="snd-btn' + (cfg.vibration ? ' is-on' : '') + '" data-snd-toggle="' + kind + ':vibration">الاهتزاز: ' + (cfg.vibration ? 'شغال' : 'مقفول') + '</button>' +
+      '<button type="button" class="snd-btn' + (cfg.silent ? ' is-on' : '') + '" data-snd-toggle="' + kind + ':silent">صامت: ' + (cfg.silent ? 'شغال' : 'مقفول') + '</button>' +
+      '</div>';
+    html += '<div class="snd-note">' + note + '</div></div>';
+    return html;
+  }
+
+  function renderSounds() {
+    var body = document.getElementById('sounds-body');
+    if (!body || !window.YoviaSounds) return;
+    body.innerHTML =
+      sndSection('ring', 'نغمة المكالمة', 'بتشتغل لما حد يكلمك أو لما بتكلم حد. الاهتزاز بيشتغل لو المتصفح سامح.') +
+      sndSection('notify', 'نغمة الإشعارات', 'بتشتغل لما رسالة توصلك والتطبيق مفتوح. الاهتزاز بيشتغل لو المتصفح سامح.');
+  }
+
+  function pickSoundFile(kind) {
+    var input = document.createElement('input');
+    input.type = 'file';
+    input.accept = 'audio/*';
+    input.style.display = 'none';
+    document.body.appendChild(input);
+    input.addEventListener('change', function () {
+      var file = input.files && input.files[0];
+      document.body.removeChild(input);
+      if (!file) return;
+      YoviaSounds.addCustom(kind, file).then(function () {
+        toast('النغمة اتضافت');
+        renderSounds();
+      }).catch(function (err) {
+        var why = (err && err.message) || '';
+        toast(why === 'not audio' ? 'الملف ده مش صوت' : (why === 'too big' ? 'الملف أكبر من 3 ميجا' : 'مش قادر أضيف الملف ده'));
+      });
+    });
+    input.click();
+  }
+
+  var soundsBody = document.getElementById('sounds-body');
+  if (soundsBody) {
+    soundsBody.addEventListener('click', function (e) {
+      var el = e.target.closest('[data-snd-play],[data-snd-tone],[data-snd-toggle],[data-snd-add],[data-snd-drop]');
+      if (!el || !window.YoviaSounds) return;
+      var play = el.getAttribute('data-snd-play');
+      if (play) {
+        e.stopPropagation();
+        var p = play.split(':');
+        if (p[1] === 'custom') YoviaSounds.previewCustom(p[0]); else YoviaSounds.preview(p[0], p[1]);
+        return;
+      }
+      var pick = el.getAttribute('data-snd-tone');
+      if (pick) {
+        var q = pick.split(':');
+        if (q[1] === 'custom') YoviaSounds.set(q[0], { custom: true });
+        else YoviaSounds.set(q[0], { custom: false, tone: q[1] });
+        YoviaSounds.preview(q[0], q[1] === 'custom' ? null : q[1]);
+        renderSounds();
+        return;
+      }
+      var tog = el.getAttribute('data-snd-toggle');
+      if (tog) {
+        var t = tog.split(':');
+        var cfg = YoviaSounds.get(t[0]);
+        YoviaSounds.set(t[0], t[1] === 'vibration' ? { vibration: !cfg.vibration } : { silent: !cfg.silent });
+        renderSounds();
+        return;
+      }
+      var add = el.getAttribute('data-snd-add');
+      if (add) { pickSoundFile(add); return; }
+      var drop = el.getAttribute('data-snd-drop');
+      if (drop) YoviaSounds.removeCustom(drop).then(renderSounds);
+    });
+  }
+
   function renderTrash() {
     var box = document.getElementById('trash-body');
     if (!box) return;
@@ -3792,7 +3889,12 @@
 
   function loadMessages(conv, quiet) {
     return YoviaApi.messages(conv.id).then(function (res) {
+      var known = {};
+      var wasLoaded = !!conv.loaded;
+      (conv.messages || []).forEach(function (m) { known[m.id] = 1; });
       conv.messages = ((res && res.messages) || []).map(mapServerMessage);
+      var arrived = conv.messages.filter(function (m) { return m.dir === 'in' && !known[m.id]; });
+      if (wasLoaded && arrived.length && window.YoviaSounds && !document.hidden) YoviaSounds.ping();
       conv.peer = (res && res.peer) || null;
       conv.loaded = true;
       if (conv.messages.length) conv.updatedAt = conv.messages[conv.messages.length - 1].ts;
@@ -4032,6 +4134,7 @@
     try { if (c.pc) c.pc.close(); } catch (e) {}
     try { if (c.stream) c.stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
     stopPresence();
+    if (window.YoviaSounds) YoviaSounds.stopRing();
     callRemoteEl.srcObject = null;
     callLocalEl.srcObject = null;
     callLocalEl.hidden = true;
@@ -4077,6 +4180,7 @@
     setCallStatus('يتصل');
     showCallScreen(true);
     watchPresence(conv.id);
+    if (window.YoviaSounds) YoviaSounds.ring();
 
     getMedia(withVideo).then(function (stream) {
       if (!activeCall) { stream.getTracks().forEach(function (t) { t.stop(); }); return; }
@@ -4104,6 +4208,7 @@
   function acceptCall() {
     if (!activeCall || activeCall.role !== 'callee' || !activeCall.offer) return;
     var withVideo = !!activeCall.video;
+    if (window.YoviaSounds) YoviaSounds.stopRing();
     resetCallButtons('callee', false);
     setCallStatus('بيوصل…');
     getMedia(withVideo).then(function (stream) {
@@ -4144,6 +4249,7 @@
     resetCallButtons('callee', true);
     setCallStatus(activeCall.video ? 'مكالمة فيديو جاية' : 'مكالمة جاية');
     showCallScreen(true);
+    if (window.YoviaSounds) YoviaSounds.ring();
   }
 
   function handleSignal(sig) {

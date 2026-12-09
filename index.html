@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/yovia.css?v=53">
+<link rel="stylesheet" href="assets/css/yovia.css?v=54">
 </head>
 <body>
 
@@ -223,6 +223,11 @@
               <span class="row-txt"><span class="row-title">الحساب</span></span>
               <span class="row-end"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg></span>
             </a>
+            <a class="row" href="#/sounds" id="sounds-row">
+              <span class="row-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9H4Z"/><path d="M17 8.5a5 5 0 0 1 0 7"/></svg></span>
+              <span class="row-txt"><span class="row-title">الأصوات والاهتزاز</span><span class="row-sub">نغمة المكالمة ونغمة الرسايل</span></span>
+              <span class="row-end"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg></span>
+            </a>
             <div class="row row-lang" id="lang-row">
               <span class="row-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.4 3.8 5.4 3.8 9S14.5 18.6 12 21c-2.5-2.4-3.8-5.4-3.8-9S9.5 5.4 12 3Z"/></svg></span>
               <span class="row-txt"><span class="row-title">اللغة</span><span class="row-sub">الاختيار بيتحفظ على الجهاز ده</span></span>
@@ -294,6 +299,16 @@
           </div>
         </div>
       </div>
+    </section>
+
+    <section class="view" id="view-sounds" hidden>
+      <header class="sheet-head">
+        <button class="icon-btn" type="button" data-back aria-label="رجوع">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg>
+        </button>
+        <span class="sheet-title">الأصوات والاهتزاز</span>
+      </header>
+      <div class="account-scroll" id="sounds-body"></div>
     </section>
 
     <section class="view" id="view-trash" hidden>
@@ -823,10 +838,11 @@
 </div>
 
 <script>window.YOVIA_API_URL = window.location.origin;</script>
-<script src="assets/js/push.js?v=53"></script>
-<script src="assets/js/qrcode.js?v=53"></script>
-    <script src="assets/js/i18n.js?v=53"></script>
-    <script src="assets/js/api.js?v=53"></script>
-<script src="assets/js/app.js?v=53"></script>
+<script src="assets/js/push.js?v=54"></script>
+<script src="assets/js/qrcode.js?v=54"></script>
+    <script src="assets/js/i18n.js?v=54"></script>
+    <script src="assets/js/sounds.js?v=54"></script>
+    <script src="assets/js/api.js?v=54"></script>
+<script src="assets/js/app.js?v=54"></script>
 </body>
 </html>
