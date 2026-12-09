@@ -544,6 +544,11 @@
  "افتح يوفيا شات على الموبايل، الإعدادات ← الأجهزة المرتبطة ← ربط جهاز جديد، واكتب الكود ده. الكود صالح لدقيقتين، وبيتقفل بعد أول استخدام.": "Open Yovia Chat on your phone, Settings → Linked devices → Link a new device, and type this code. The code is good for two minutes and locks after the first use.",
  "اللي بيتبعت فعلاً: علامة القراءة بتوصل للطرف التاني لما تقرا، وآخر ظهور بيتشاف في المحادثة. اقفل أي واحد فيهم وهيتوقف على السيرفر، مش على الشاشة بس.": "What actually goes out: a read mark reaches the other person when you read, and last seen shows in the chat. Turn either off and it stops on the server, not just on the screen.",
  "اللغة": "Language",
+ "غيّر الباسورد": "Change password",
+ "الأرقام دي محسوبة من اللي محفوظ على الجهاز ده. مسح المحادثات بيمسح نسخة الجهاز بس.": "These numbers are counted from what is saved on this device. Clearing chats clears the copy on the device only.",
+ "محادثة": "chat",
+ "رسالة": "message",
+ "كيلو": "KB",
  "الاختيار بيتحفظ على الجهاز ده": "The choice is saved on this device",
  "الباسورد الحالي": "Current password",
  "تأكيد الباسورد الجديد": "Confirm the new password",
@@ -575,7 +580,11 @@
     [/^منذ (.+)$/, '$1 ago'],
     [/^قبل (.+)$/, '$1 ago'],
     [/^(.+) دقيقة$/, '$1 min'],
-    [/^(.+) ساعة$/, '$1 h']
+    [/^(.+) ساعة$/, '$1 h'],
+    [/^(\d+(?:\.\d+)?) محادثة$/, function (m) { return m[1] + (m[1] === '1' ? ' chat' : ' chats'); }],
+    [/^(\d+(?:\.\d+)?) رسالة$/, function (m) { return m[1] + (m[1] === '1' ? ' message' : ' messages'); }],
+    [/^(\d+(?:\.\d+)?) كيلو$/, function (m) { return m[1] + ' KB'; }],
+    [/^(\d+(?:\.\d+)?) ميجا$/, function (m) { return m[1] + ' MB'; }]
   ];
 
   function translate(text) {
@@ -584,7 +593,10 @@
     if (key === '') return text;
     if (Object.prototype.hasOwnProperty.call(EN, key)) return text.replace(key, EN[key]);
     for (var i = 0; i < PATTERNS.length; i++) {
-      if (PATTERNS[i][0].test(key)) return text.replace(key, key.replace(PATTERNS[i][0], PATTERNS[i][1]));
+      var hit = PATTERNS[i][0].exec(key);
+      if (!hit) continue;
+      var made = typeof PATTERNS[i][1] === 'function' ? PATTERNS[i][1](hit) : key.replace(PATTERNS[i][0], PATTERNS[i][1]);
+      return text.replace(key, made);
     }
     return text;
   }
