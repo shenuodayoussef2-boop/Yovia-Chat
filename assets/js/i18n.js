@@ -668,7 +668,17 @@
     "بتسجل": "Recording",
     "جاري التسجيل": "Recording",
     "الكاميرا مقفولة": "Camera off",
-    "المايك مقفول": "Mic off"
+    "المايك مقفول": "Mic off",
+    "يوم": "day",
+    "ساعتين": "2 hours",
+    "ساعتان": "2 hours",
+    "دقيقتين": "2 min",
+    "يومين": "2 days",
+    "مفيش مشاهدات": "No views yet",
+    "صادرة · لم تتصل": "Outgoing · not connected",
+    "المكالمات مش متوصلة لسه · المحاولة اتسجلت": "Calls are not connected yet · the attempt was logged",
+    "أضف حالة": "Add status",
+    "الرقم ده مش متوثق": "That number is not verified"
   };
   Object.keys(MORE).forEach(function (k) { if (!(k in EN)) EN[k] = MORE[k]; });
 
@@ -676,16 +686,37 @@
   var lang = 'ar';
   try { if (localStorage.getItem(KEY) === 'en') lang = 'en'; } catch (e) {}
 
+  /* Whole sentences the app builds at runtime: the pieces are translated and
+     put back together, so a message the user typed is never touched. */
   var PATTERNS = [
-    [/^منذ (.+)$/, '$1 ago'],
-    [/^قبل (.+)$/, '$1 ago'],
-    [/^(.+) دقيقة$/, '$1 min'],
-    [/^(.+) ساعة$/, '$1 h'],
+    [/^منذ (.+)$/, function (m) { return agoUnit(m[1]); }],
+    [/^قبل (.+)$/, function (m) { return agoUnit(m[1]); }],
+    [/^أنت: ([\s\S]+)$/, function (m) { return 'You: ' + m[1]; }],
+    [/^اتربط (.+) · آخر نشاط (.+)$/, function (m) { return 'Linked ' + translate(m[1]) + ' · last active ' + translate(m[2]); }],
+    [/^اتحذفت (.+)$/, function (m) { return 'Deleted ' + translate(m[1]); }],
+    [/^جروب · (.+)$/, function (m) { return 'Group · ' + translate(m[1]); }],
+    [/^رسالة جديدة من ([\s\S]+)$/, function (m) { return 'New message from ' + m[1]; }],
+    [/^حالة جديدة من ([\s\S]+)$/, function (m) { return 'New status from ' + m[1]; }],
+    [/^(.+) · اتحذفت (.+)$/, function (m) { return translate(m[1]) + ' · deleted ' + translate(m[2]); }],
+    [/^(.+) · الرسايل زي ما هي$/, function (m) { return translate(m[1]) + ' · messages stay as they are'; }],
+    [/^(\d+(?:\.\d+)?) حالة · (.+)$/, function (m) { return m[1] + (m[1] === '1' ? ' status · ' : ' statuses · ') + translate(m[2]); }],
     [/^(\d+(?:\.\d+)?) محادثة$/, function (m) { return m[1] + (m[1] === '1' ? ' chat' : ' chats'); }],
     [/^(\d+(?:\.\d+)?) رسالة$/, function (m) { return m[1] + (m[1] === '1' ? ' message' : ' messages'); }],
-    [/^(\d+(?:\.\d+)?) كيلو$/, function (m) { return m[1] + ' KB'; }],
-    [/^(\d+(?:\.\d+)?) ميجا$/, function (m) { return m[1] + ' MB'; }]
+    [/^(\d+(?:\.\d+)?) مشاهدات$/, function (m) { return m[1] + (m[1] === '1' ? ' view' : ' views'); }],
+    [/^(\d+(?:\.\d+)?) أعضاء$/, function (m) { return m[1] + (m[1] === '1' ? ' member' : ' members'); }],
+    [/^(\d+(?:\.\d+)?) حالة$/, function (m) { return m[1] + (m[1] === '1' ? ' status' : ' statuses'); }],
+    [/^(\d+(?:\.\d+)?) دقيقة$/, '$1 min'],
+    [/^(\d+(?:\.\d+)?) ساعة$/, '$1 h'],
+    [/^(\d+(?:\.\d+)?) كيلو$/, '$1 KB'],
+    [/^(\d+(?:\.\d+)?) ميجا$/, '$1 MB'],
+    [/^(.+) · (.+)$/, function (m) { return translate(m[1]) + ' · ' + translate(m[2]); }]
   ];
+
+  function agoUnit(unit) {
+    var word = translate(unit);
+    if (!/^\d/.test(unit) && !/^\d/.test(word)) word = '1 ' + word;
+    return word + ' ago';
+  }
 
   function translate(text) {
     if (typeof text !== 'string' || text === '') return text;
