@@ -3000,11 +3000,11 @@
 
   function pollChats() {
     if (!server.on) return Promise.resolve();
-    if (!state.blocked) {
-      YoviaApi.blocks().then(function (res) {
-        state.blocked = (res && res.blocked) || [];
-      }).catch(function () { state.blocked = state.blocked || []; });
-    }
+    YoviaApi.blocks().then(function (res) {
+      state.blocked = (res && res.blocked) || [];
+      var open = find(currentId);
+      if (open) { updateBlockedNote(open); }
+    }).catch(function () { state.blocked = state.blocked || []; });
     var startedAt = Date.now();
     return YoviaApi.chats().then(function (res) {
       // A response that left before the clear can still carry the old chat.
