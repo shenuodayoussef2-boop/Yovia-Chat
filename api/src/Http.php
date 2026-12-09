@@ -24,7 +24,7 @@ final class Http
 
     public static function error(int $status, string $code, string $message, array $extra = []): never
     {
-        self::json(['error' => ['code' => $code, 'message' => $message] + $extra], $status);
+        self::json(['error' => ['code' => $code, 'message' => ErrorText::say($message)] + $extra], $status);
     }
 
     /** Request body as an array; JSON first, form fields as a fallback. */

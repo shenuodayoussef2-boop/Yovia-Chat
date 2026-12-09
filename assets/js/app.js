@@ -613,6 +613,8 @@
 
     tabbar.hidden = wide ? false : !(name === 'chats' || name === 'status' || name === 'calls');
     document.body.setAttribute('data-view', name);
+    paintLang();
+    if (window.YC_I18N) YC_I18N.apply(document.body);
 
     var tabFor = (name === 'thread' || name === 'account' || name === 'detail' || name === 'groupnew' || name === 'groupinfo') ? 'chats' : name;
     Array.prototype.forEach.call(tabbar.querySelectorAll('.tab'), function (tab) {
@@ -641,6 +643,16 @@
         }).catch(function () {});
       }
     }
+  }
+
+  function langNow() { return (window.YC_I18N && YC_I18N.lang) || 'ar'; }
+
+  function paintLang() {
+    var ar = document.getElementById('lang-ar');
+    var en = document.getElementById('lang-en');
+    if (!ar || !en) return;
+    ar.classList.toggle('is-on', langNow() !== 'en');
+    en.classList.toggle('is-on', langNow() === 'en');
   }
 
   function route() {
@@ -3679,7 +3691,7 @@
         var who = document.createElement('span');
         who.textContent = row.sender_name || '';
         var when = document.createElement('span');
-        when.textContent = new Date(row.created_at).toLocaleString('ar-EG', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+        when.textContent = new Date(row.created_at).toLocaleString(langNow() === 'en' ? 'en-GB' : 'ar-EG', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
         top.appendChild(who);
         top.appendChild(when);
         var body = document.createElement('div');
@@ -4220,6 +4232,12 @@
   document.addEventListener('visibilitychange', function () {
     if (!document.hidden) checkBuild();
   });
+
+  var arBtn = document.getElementById('lang-ar');
+  var enBtn = document.getElementById('lang-en');
+  if (arBtn) arBtn.addEventListener('click', function () { if (window.YC_I18N) YC_I18N.set('ar'); });
+  if (enBtn) enBtn.addEventListener('click', function () { if (window.YC_I18N) YC_I18N.set('en'); });
+  if (window.YC_I18N) YC_I18N.watch();
 
   bootServer();
   route();

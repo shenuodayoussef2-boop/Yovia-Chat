@@ -36,6 +36,7 @@
 
   function request(method, path, body) {
     var headers = {};
+    headers['Accept-Language'] = (window.YC_I18N && YC_I18N.lang === 'en') ? 'en' : 'ar';
     var current = token();
     if (current) headers.Authorization = 'Bearer ' + current;
 
