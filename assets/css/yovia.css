@@ -1001,6 +1001,11 @@ button.cam-badge:hover { background: var(--slate-2); }
 .call-name { font-size: 22px; font-weight: 600; color: #f3f1ea; }
 .call-status { font-size: 14px; color: #9aa0ad; }
 .call-actions { position: absolute; bottom: 48px; left: 0; right: 0; display: flex; gap: 18px; justify-content: center; align-items: center; }
+@media (max-width: 420px) {
+  .call-actions { gap: 10px; }
+  .call-btn { width: 52px; height: 52px; }
+  .call-btn svg { width: 22px; height: 22px; }
+}
 .call-btn { width: 58px; height: 58px; border-radius: 50%; border: 0; display: grid; place-items: center; background: rgba(255,255,255,.10); color: #f3f1ea; cursor: pointer; }
 .call-btn svg { width: 24px; height: 24px; }
 .call-btn[hidden] { display: none; }
