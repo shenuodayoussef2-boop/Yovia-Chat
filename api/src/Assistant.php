@@ -109,13 +109,46 @@ final class Assistant
         return 'وصلتني رسالتك. الردود دي تجريبية دلوقتي، ولما نوصّل الموديل هبقى أرد عليك بجد.';
     }
 
+    /* Chat's own ceiling on model replies. Counted from the replies already
+       stored, so it needs no extra table and cannot drift out of sync. */
+    private const PER_MINUTE = 6;
+    private const PER_DAY = 120;
+    private const GLOBAL_PER_MINUTE = 20;
+
+    private static function withinBudget(PDO $pdo, string $conversationId): bool
+    {
+        $st = $pdo->prepare(
+            "select
+               count(*) filter (where created_at > now() - interval '1 minute') as minute_count,
+               count(*) filter (where created_at > now() - interval '24 hours') as day_count
+             from messages
+             where conversation_id = :conv and sender_id = :yovia"
+        );
+        $st->execute([':conv' => $conversationId, ':yovia' => self::id()]);
+        $row = $st->fetch() ?: [];
+        if ((int) ($row['minute_count'] ?? 0) >= self::PER_MINUTE) {
+            return false;
+        }
+        if ((int) ($row['day_count'] ?? 0) >= self::PER_DAY) {
+            return false;
+        }
+        $st = $pdo->prepare(
+            "select count(*) from messages
+             where sender_id = :yovia and created_at > now() - interval '1 minute'"
+        );
+        $st->execute([':yovia' => self::id()]);
+        return (int) $st->fetchColumn() < self::GLOBAL_PER_MINUTE;
+    }
+
     /** Store Yovia's reply when the conversation is the direct chat with her. */
     public static function maybeReply(PDO $pdo, string $conversationId, string $senderId, string $text): ?array
     {
         if ($senderId === self::id() || !self::isDirectWithYovia($pdo, $conversationId)) {
             return null;
         }
-        $body = self::reply($text);
+        // Spend the model only inside a tight budget: Chat must never be able to
+        // drain the quota that keeps Yovia AI answering.
+        $body = self::withinBudget($pdo, $conversationId) ? self::reply($text) : self::cannedReply($text);
         $st = $pdo->prepare(
             'insert into messages (conversation_id, sender_id, body) values (:conv, :sender, :body)
              returning id, conversation_id, sender_id, body, image_path, created_at'
