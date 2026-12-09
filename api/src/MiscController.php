@@ -38,6 +38,44 @@ final class MiscController
 
 
     /** Post one signalling message (offer, answer, ICE, hang-up). */
+    /**
+     * Is the other side of this chat around right now? A call shows "ringing"
+     * when they are and "connecting" when they are not, so the caller's screen
+     * has to ask this while it waits.
+     */
+    public static function presence(): never
+    {
+        $me = Auth::user();
+        $convId = (string) Http::query('conversation_id');
+        if (preg_match('/^[0-9a-fA-F-]{36}$/', $convId) !== 1) {
+            Http::error(422, 'bad_id', 'مفيش حاجة بالمعرف ده');
+        }
+
+        $data = Db::asOwner(function (PDO $pdo) use ($me, $convId): array {
+            $st = $pdo->prepare('select 1 from members where conversation_id = :conv and user_id = :me');
+            $st->execute([':conv' => $convId, ':me' => $me['id']]);
+            if ($st->fetchColumn() === false) {
+                return ['reachable' => false, 'last_seen_at' => null];
+            }
+            $st = $pdo->prepare(
+                "select max(s.last_seen_at) as last_seen_at,
+                        bool_or(s.last_seen_at > now() - interval '2 minutes') as reachable
+                 from members m
+                 left join sessions s on s.user_id = m.user_id
+                 where m.conversation_id = :conv and m.user_id <> :me"
+            );
+            $st->execute([':conv' => $convId, ':me' => $me['id']]);
+            $row = $st->fetch();
+            $flag = is_array($row) ? ($row['reachable'] ?? null) : null;
+            return [
+                'reachable' => $flag === true || $flag === 't' || $flag === 1 || $flag === '1',
+                'last_seen_at' => is_array($row) ? ($row['last_seen_at'] ?? null) : null,
+            ];
+        });
+
+        Http::json($data);
+    }
+
     public static function callSignalPost(): never
     {
         $me = Auth::user();

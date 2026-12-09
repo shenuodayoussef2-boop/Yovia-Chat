@@ -615,6 +615,7 @@
     document.body.setAttribute('data-view', name);
     paintLang();
     if (window.YC_I18N) YC_I18N.apply(document.body);
+    startPush();
 
     var tabFor = (name === 'thread' || name === 'account' || name === 'detail' || name === 'groupnew' || name === 'groupinfo') ? 'chats' : name;
     Array.prototype.forEach.call(tabbar.querySelectorAll('.tab'), function (tab) {
@@ -653,6 +654,22 @@
     if (!ar || !en) return;
     ar.classList.toggle('is-on', langNow() !== 'en');
     en.classList.toggle('is-on', langNow() === 'en');
+  }
+
+  var pushStarted = false;
+
+  // Register this device for notifications as soon as there is a session. The
+  // permission prompt itself lives in the notifications screen; here we only
+  // make sure an already-granted phone actually gets a subscription.
+  function startPush() {
+    if (pushStarted || !window.YoviaPush) return;
+    var tok = '';
+    try { tok = localStorage.getItem('yovia-chat:api-token') || ''; } catch (e) {}
+    if (!tok) return;
+    pushStarted = true;
+    try {
+      YoviaPush.enable({ base: (window.YOVIA_API_URL || location.origin), token: tok, quiet: true });
+    } catch (e) { pushStarted = false; }
   }
 
   function route() {
@@ -3972,7 +3989,11 @@
     };
     pc.onconnectionstatechange = function () {
       if (!activeCall || activeCall.pc !== pc) return;
-      if (pc.connectionState === 'connected') setCallStatus('متصل');
+      if (pc.connectionState === 'connected') {
+        activeCall.answered = true;
+        stopPresence();
+        setCallStatus('متصل');
+      }
       if (pc.connectionState === 'failed') {
         setCallStatus('مش قادرين نوصل الاتصال');
         setTimeout(function () { if (activeCall && activeCall.pc === pc) endCall(true, 'hangup'); }, 1200);
@@ -4010,11 +4031,34 @@
     }
     try { if (c.pc) c.pc.close(); } catch (e) {}
     try { if (c.stream) c.stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
+    stopPresence();
     callRemoteEl.srcObject = null;
     callLocalEl.srcObject = null;
     callLocalEl.hidden = true;
     showCallScreen(false);
     setCallStatus('بيتصل…');
+  }
+
+  var presenceTimer = null;
+
+  function stopPresence() {
+    if (presenceTimer) { clearInterval(presenceTimer); presenceTimer = null; }
+  }
+
+  // While a call is waiting to be answered the screen says "ringing" when the
+  // other side is around and "connecting" when they are not, and it keeps
+  // asking so the words follow their presence instead of freezing.
+  function watchPresence(convId) {
+    stopPresence();
+    var tick = function () {
+      if (!activeCall || activeCall.convId !== convId || activeCall.answered) { stopPresence(); return; }
+      YoviaApi.presence(convId).then(function (res) {
+        if (!activeCall || activeCall.convId !== convId || activeCall.answered) { stopPresence(); return; }
+        setCallStatus(res && res.reachable ? 'يرن' : 'يتصل');
+      }).catch(function () {});
+    };
+    tick();
+    presenceTimer = setInterval(tick, 2000);
   }
 
   function beginCall(conv, withVideo) {
@@ -4030,8 +4074,9 @@
     callNameEl.textContent = conv.name || 'مكالمة';
     callAvatarEl.textContent = (conv.name || 'ي').charAt(0);
     resetCallButtons('caller', false);
-    setCallStatus(withVideo ? 'مكالمة فيديو بتتصل…' : 'بتصل…');
+    setCallStatus('يتصل');
     showCallScreen(true);
+    watchPresence(conv.id);
 
     getMedia(withVideo).then(function (stream) {
       if (!activeCall) { stream.getTracks().forEach(function (t) { t.stop(); }); return; }

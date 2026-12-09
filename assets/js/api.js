@@ -71,6 +71,9 @@
   }
 
   window.YoviaApi = {
+    presence: function (conversationId) {
+      return request('GET', '/api/presence?conversation_id=' + encodeURIComponent(conversationId));
+    },
     YOVIA_ID: YOVIA_ID,
     base: base,
     setBase: setBase,

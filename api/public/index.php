@@ -87,6 +87,7 @@ $routes = [
     ['POST',   '#^/api/push/test$#',                                 'PushController::test'],
     ['GET',    '#^/api/calls$#',                                     'MiscController::calls'],
     ['POST',   '#^/api/calls$#',                                     'MiscController::logCall'],
+    ['GET',    '#^/api/presence$#',                                  'MiscController::presence'],
     ['POST',   '#^/api/calls/signal$#',                              'MiscController::callSignalPost'],
     ['GET',    '#^/api/calls/signal$#',                              'MiscController::callSignalGet'],
     ['POST',   '#^/api/devices/session$#',                           'DevicesController::session'],
