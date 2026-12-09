@@ -35,6 +35,7 @@ final class Auth
         $row = Db::asUser($id, function (PDO $pdo) use ($id): ?array {
             $st = $pdo->prepare('select id, phone, display_name, username, avatar_path, is_assistant,
                                         last_seen_at, read_receipts, last_seen_visible, created_at,
+                                        deleted_at,
                                         (phone_verified_at is not null) as phone_verified
                                  from profiles where id = :id');
             $st->execute([':id' => $id]);
@@ -43,6 +44,9 @@ final class Auth
         });
         if ($row === null) {
             Http::error(401, 'unauthorized', 'الحساب مش موجود');
+        }
+        if ($row['deleted_at'] !== null) {
+            Http::error(401, 'account_deleted', 'الحساب ده محذوف. تقدر ترجعه من سلة المحذوفات خلال 30 يوم');
         }
         // Last seen is only kept while the person allows it, and at most once a
         // minute so a busy client does not write on every request.

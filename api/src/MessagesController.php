@@ -453,9 +453,10 @@ final class MessagesController
             if ($row === false) {
                 return null;
             }
-            $up = $pdo->prepare("update messages set deleted_at = now(), body = '', image_path = null,
-                                        file_path = null, file_name = null, file_mime = null, file_size = null
-                                 where id = :msg and conversation_id = :conv and sender_id = :me");
+            // Soft delete: the words and the file stay for 30 days so the trash
+            // can restore them. Reads already hide deleted rows from the thread.
+            $up = $pdo->prepare('update messages set deleted_at = now()
+                                 where id = :msg and conversation_id = :conv and sender_id = :me');
             $up->execute([':msg' => $messageId, ':conv' => $conversationId, ':me' => $me['id']]);
             return [
                 $row['image_path'] !== null ? (string) $row['image_path'] : '',
@@ -466,12 +467,8 @@ final class MessagesController
         if ($stored === null) {
             Http::error(404, 'not_found', 'مش هتقدر تمسح الرسالة دي للكل، امسحها عندك بس');
         }
-        foreach ($stored as $path) {
-            if ($path !== '') {
-                Storage::remove($path);
-            }
-        }
-        Http::json(['ok' => true, 'scope' => 'all']);
+        // The stored file stays with the row for the 30 days; the purge removes both.
+        Http::json(['ok' => true, 'scope' => 'all', 'trash_days' => 30]);
     }
 
     /** Clears this conversation for the caller only. The other side keeps it. */

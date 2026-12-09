@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/yovia.css?v=41">
+<link rel="stylesheet" href="assets/css/yovia.css?v=42">
 </head>
 <body>
 
@@ -238,6 +238,11 @@
               <span class="row-txt"><span class="row-title">التخزين والبيانات</span></span>
               <span class="row-end"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg></span>
             </a>
+            <a class="row" href="#/trash">
+              <span class="row-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 7h15"/><path d="M9.5 7V5.2h5V7"/><path d="M6.5 7l.9 12.2h9.2L17.5 7"/><path d="M10.5 10.5v6M13.5 10.5v6"/></svg></span>
+              <span class="row-txt"><span class="row-title">سلة المحذوفات</span><span class="row-sub">كل حاجة اتحذفت بترجع 30 يوم</span></span>
+              <span class="row-end"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg></span>
+            </a>
             <a class="row" href="#/detail/devices">
               <span class="row-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><rect x="3.5" y="5" width="12" height="9" rx="1.8"/><rect x="15.5" y="9" width="5" height="10" rx="1.6"/></svg></span>
               <span class="row-txt"><span class="row-title">الأجهزة المرتبطة</span></span>
@@ -273,12 +278,29 @@
               <span class="row-txt"><span class="row-title">المساعدة والدعم</span></span>
               <span class="row-end"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg></span>
             </a>
+            <button class="row danger" type="button" id="account-delete">
+              <span class="row-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6 6 18"/></svg></span>
+              <span class="row-txt"><span class="row-title">حذف الحساب</span><span class="row-sub">يتحذف ويقعد في سلة المحذوفات 30 يوم</span></span>
+            </button>
             <a class="row danger" href="#/detail/logout">
               <span class="row-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h7"/><path d="M17 8.5 20.5 12 17 15.5M20 12H10"/></svg></span>
               <span class="row-txt"><span class="row-title">تسجيل الخروج</span></span>
             </a>
           </div>
         </div>
+      </div>
+    </section>
+
+    <section class="view" id="view-trash" hidden>
+      <header class="sheet-head">
+        <button class="icon-btn" type="button" data-back aria-label="رجوع">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg>
+        </button>
+        <span class="sheet-title">سلة المحذوفات</span>
+      </header>
+      <div class="account-scroll">
+        <div class="trash-note">أي حاجة بتحذفها بتقعد هنا 30 يوم، وتقدر ترجعها بضغطة. بعد الـ 30 يوم بتتمسح خلاص، والملفات بتاعتها كمان.</div>
+        <div id="trash-body"></div>
       </div>
     </section>
 
@@ -469,6 +491,9 @@
           <div class="menu-divider"></div>
 
           <div class="rows menu-group">
+            <button class="row danger" type="button" id="chat-delete">
+              <span class="row-txt"><span class="row-title">حذف المحادثة</span><span class="row-sub">تتحط في سلة المحذوفات 30 يوم، وتقدر ترجعها</span></span>
+            </button>
             <button class="row danger" type="button" id="chat-clear">
               <span class="row-txt"><span class="row-title">امسح المحادثة عندي</span><span class="row-sub">هتتمسح من عندك بس، الطرف التاني هيفضل شايفها</span></span>
             </button>
@@ -793,9 +818,9 @@
 </div>
 
 <script>window.YOVIA_API_URL = window.location.origin;</script>
-<script src="assets/js/push.js?v=41"></script>
-<script src="assets/js/qrcode.js?v=41"></script>
-    <script src="assets/js/api.js?v=41"></script>
-<script src="assets/js/app.js?v=41"></script>
+<script src="assets/js/push.js?v=42"></script>
+<script src="assets/js/qrcode.js?v=42"></script>
+    <script src="assets/js/api.js?v=42"></script>
+<script src="assets/js/app.js?v=42"></script>
 </body>
 </html>

@@ -94,6 +94,7 @@
     status: document.getElementById('view-status'),
     calls: document.getElementById('view-calls'),
     account: document.getElementById('view-account'),
+    trash: document.getElementById('view-trash'),
     detail: document.getElementById('view-detail'),
     groupnew: document.getElementById('view-groupnew'),
     groupinfo: document.getElementById('view-groupinfo')
@@ -686,6 +687,7 @@
     }
     currentId = null;
     if (hash === '#/account') show('account');
+    else if (hash === '#/trash') { show('trash'); renderTrash(); }
     else if (hash === '#/status') show('status');
     else if (hash === '#/calls') show('calls');
     else show('chats');
@@ -2595,6 +2597,14 @@
         else { authFail('مفيش حساب باسم المستخدم ده'); }
         return;
       }
+      if (err && err.code === 'account_deleted') {
+        if (window.confirm('الحساب ده محذوف. تحب ترجعه؟')) {
+          YoviaApi.restoreAccount({ identifier: identifier, password: pass }).then(afterLogin).catch(function (e2) {
+            authFail((e2 && e2.message) || 'مش قادر أرجّع الحساب');
+          });
+        }
+        return;
+      }
       if (err && err.status === 401) { authFail('البيانات غلط، جرب تاني'); authPassword.select(); return; }
       authFail((err && err.message) || 'مش قادر أسجل دخول');
     });
@@ -3286,6 +3296,142 @@
     if (!conv.server || !server.on) { finish(); return; }
     YoviaApi.clearChat(conv.id).then(finish).catch(function (err) {
       toast((err && err.message) || 'مش قادر أمسح المحادثة');
+    });
+  }
+
+  function deleteChat() {
+    var conv = find(currentId) || find(chatMenuTargetId);
+    if (chatMenu) chatMenu.hidden = true;
+    if (!conv) return;
+    if (!(conv.server && server.on && window.YoviaApi)) {
+      toast('حذف المحادثة بيحتاج تكون متوصل بالحساب');
+      return;
+    }
+    YoviaApi.deleteChat(conv.id).then(function () {
+      state.conversations = state.conversations.filter(function (c) { return c.id !== conv.id; });
+      currentId = null;
+      save();
+      renderList();
+      window.location.hash = '#/chats';
+      toast('المحادثة في سلة المحذوفات، هتفضل 30 يوم');
+    }).catch(function (err) {
+      toast((err && err.message) || 'مش قادر أحذف المحادثة');
+    });
+  }
+
+  if (document.getElementById('chat-delete')) {
+    document.getElementById('chat-delete').addEventListener('click', deleteChat);
+  }
+
+  /* ---------------- the 30-day trash ---------------- */
+
+  function trashRow(kind, id, title, sub) {
+    var row = document.createElement('div');
+    row.className = 'row';
+    var txt = document.createElement('span');
+    txt.className = 'row-txt';
+    var t = document.createElement('span');
+    t.className = 'row-title';
+    t.textContent = title;
+    var s = document.createElement('span');
+    s.className = 'row-sub';
+    s.textContent = sub;
+    txt.appendChild(t);
+    txt.appendChild(s);
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'link';
+    btn.textContent = 'استرجع';
+    btn.addEventListener('click', function () {
+      btn.disabled = true;
+      YoviaApi.restoreTrash(kind, id).then(function () {
+        toast('رجعت تاني');
+        renderTrash();
+        if (kind === 'chat') { pollChats(); }
+        else { var open = find(currentId); if (open) loadMessages(open, true).catch(function () {}); }
+      }).catch(function (err) {
+        btn.disabled = false;
+        toast((err && err.message) || 'مش قادر أرجّعها');
+      });
+    });
+    row.appendChild(txt);
+    row.appendChild(btn);
+    return row;
+  }
+
+  function trashSection(label, rows) {
+    var wrap = document.createElement('div');
+    wrap.className = 'list-section';
+    var head = document.createElement('div');
+    head.className = 'section-label';
+    head.textContent = label;
+    var box = document.createElement('div');
+    box.className = 'rows';
+    rows.forEach(function (r) { box.appendChild(r); });
+    wrap.appendChild(head);
+    wrap.appendChild(box);
+    return wrap;
+  }
+
+  function renderTrash() {
+    var box = document.getElementById('trash-body');
+    if (!box) return;
+    box.innerHTML = '';
+    if (!(server.on && window.YoviaApi && YoviaApi.token())) {
+      var note = document.createElement('div');
+      note.className = 'trash-note';
+      note.textContent = 'سلة المحذوفات بتحتاج تكون متوصل بالحساب.';
+      box.appendChild(note);
+      return;
+    }
+    YoviaApi.trash().then(function (res) {
+      var chats = (res && res.chats) || [];
+      var msgs = (res && res.messages) || [];
+      box.innerHTML = '';
+      if (!chats.length && !msgs.length) {
+        var empty = document.createElement('div');
+        empty.className = 'trash-empty';
+        empty.textContent = 'سلة المحذوفات فاضية.';
+        box.appendChild(empty);
+        return;
+      }
+      if (msgs.length) {
+        box.appendChild(trashSection('رسايل محذوفة', msgs.map(function (m) {
+          var when = timeOf(Date.parse(m.deleted_at) || Date.now());
+          var what = m.preview || 'رسالة';
+          return trashRow('message', m.id, m.chat_name || 'محادثة', what + ' · اتحذفت ' + when);
+        })));
+      }
+      if (chats.length) {
+        box.appendChild(trashSection('محادثات محذوفة', chats.map(function (c) {
+          var when = timeOf(Date.parse(c.deleted_at) || Date.now());
+          return trashRow('chat', c.id, c.chat_name || 'محادثة', 'اتحذفت ' + when + ' · الرسايل زي ما هي');
+        })));
+      }
+    }).catch(function (err) {
+      box.innerHTML = '';
+      var bad = document.createElement('div');
+      bad.className = 'trash-note';
+      bad.textContent = (err && err.message) || 'مش قادر أفتح سلة المحذوفات';
+      box.appendChild(bad);
+    });
+  }
+
+  if (document.getElementById('account-delete')) {
+    document.getElementById('account-delete').addEventListener('click', function () {
+      var sure = window.confirm('حسابك هيتحذف ويختفي، وتقدر ترجعه خلال 30 يوم. نكمل؟');
+      if (!sure) return;
+      YoviaApi.deleteAccount().then(function () {
+        YoviaApi.setToken('');
+        server.user = null;
+        server.on = false;
+        state.session = null;
+        save();
+        showAuth();
+        toast('الحساب في سلة المحذوفات 30 يوم');
+      }).catch(function (err) {
+        toast((err && err.message) || 'مش قادر أحذف الحساب');
+      });
     });
   }
 

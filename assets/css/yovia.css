@@ -1299,3 +1299,7 @@ body #status-views-sheet { z-index: 55; }
 .file-name { font-size: 14px; max-width: 175px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .file-sub { font-size: 11px; opacity: .7; }
 .file-dl { font-size: 15px; opacity: .8; }
+
+/* the 30-day trash */
+.trash-note { padding: 12px 16px; font-size: 12.5px; line-height: 1.7; opacity: .75; }
+.trash-empty { padding: 40px 16px; text-align: center; opacity: .6; font-size: 14px; }

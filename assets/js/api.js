@@ -118,6 +118,12 @@
       return request('POST', '/api/chats/' + id + '/images', form);
     },
 
+    trash: function () { return request('GET', '/api/trash'); },
+    restoreTrash: function (kind, id) { return request('POST', '/api/trash/restore', { kind: kind, id: id }); },
+    deleteChat: function (id) { return request('DELETE', '/api/chats/' + id); },
+    deleteAccount: function () { return request('DELETE', '/api/me'); },
+    restoreAccount: function (body) { return request('POST', '/api/auth/restore', body); },
+
     sendFile: function (id, file, text, replyTo) {
       var form = new FormData();
       form.append('file', file);

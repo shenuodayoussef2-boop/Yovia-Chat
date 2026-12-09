@@ -66,10 +66,10 @@ final class AuthController
         $found = Db::asOwner(function (PDO $pdo) use ($identifier): array {
             $looksPhone = preg_match('/^\+?[0-9][0-9 ()\-]*$/', $identifier) === 1;
             $sql = $looksPhone
-                ? 'select p.id, c.password_hash from profiles p
+                ? 'select p.id, p.deleted_at, c.password_hash from profiles p
                    left join auth_credentials c on c.user_id = p.id
                    where p.phone = :v'
-                : 'select p.id, c.password_hash from profiles p
+                : 'select p.id, p.deleted_at, c.password_hash from profiles p
                    left join auth_credentials c on c.user_id = p.id
                    where lower(p.username) = lower(:v)';
             $st = $pdo->prepare($sql);
@@ -85,6 +85,11 @@ final class AuthController
             Http::error(401, 'no_account', $found['phone']
                 ? 'مفيش حساب بالرقم ده، اضغط حساب جديد'
                 : 'مفيش حساب باسم المستخدم ده');
+        }
+        // A deleted account keeps its 30 days of grace: signing in with the right
+        // password offers a restore instead of locking him out for good.
+        if ($row['deleted_at'] !== null) {
+            Http::error(403, 'account_deleted', 'الحساب ده محذوف. تقدر ترجعه من سلة المحذوفات خلال 30 يوم');
         }
         // An account from before passwords existed: it needs a recovery code, not
         // a typed number, because a number proves nothing on its own.
@@ -288,6 +293,62 @@ final class AuthController
         });
 
         Http::json(['user' => $user]);
+    }
+
+    /** Delete my own account. It sits in the trash for 30 days, then it is gone. */
+    public static function deleteAccount(): never
+    {
+        $me = Auth::user();
+        Db::asOwner(function (PDO $pdo) use ($me): void {
+            $st = $pdo->prepare('update profiles set deleted_at = now() where id = :id and deleted_at is null');
+            $st->execute([':id' => $me['id']]);
+        });
+        Http::json(['ok' => true, 'trash_days' => 30]);
+    }
+
+    /** Undo a deleted account inside its 30 days: the password is the proof. */
+    public static function restoreAccount(): never
+    {
+        $body = Http::body();
+        $identifier = trim((string) ($body['identifier'] ?? $body['phone'] ?? ''));
+        $password = (string) ($body['password'] ?? '');
+        if ($identifier === '') {
+            Http::error(422, 'bad_identifier', 'اكتب رقمك أو اسم المستخدم');
+        }
+
+        $result = Db::asOwner(function (PDO $pdo) use ($identifier, $password): array {
+            $looksPhone = preg_match('/^\+?[0-9][0-9 ()\-]*$/', $identifier) === 1;
+            $sql = $looksPhone
+                ? 'select p.id, p.deleted_at, c.password_hash from profiles p
+                   left join auth_credentials c on c.user_id = p.id where p.phone = :v'
+                : 'select p.id, p.deleted_at, c.password_hash from profiles p
+                   left join auth_credentials c on c.user_id = p.id where lower(p.username) = lower(:v)';
+            $st = $pdo->prepare($sql);
+            $st->execute([':v' => $looksPhone ? Auth::normalizePhone($identifier) : ltrim($identifier, '@')]);
+            $row = $st->fetch();
+            if ($row === false || $row['password_hash'] === null
+                || !password_verify($password, (string) $row['password_hash'])) {
+                return ['error' => 'bad_login'];
+            }
+            if ($row['deleted_at'] === null) {
+                return ['id' => (string) $row['id'], 'already' => true];
+            }
+            if (strtotime((string) $row['deleted_at']) < time() - 30 * 86400) {
+                return ['error' => 'expired'];
+            }
+            $up = $pdo->prepare('update profiles set deleted_at = null where id = :id');
+            $up->execute([':id' => $row['id']]);
+            return ['id' => (string) $row['id']];
+        });
+
+        if (isset($result['error'])) {
+            if ($result['error'] === 'expired') {
+                Http::error(410, 'expired', 'عدت الـ 30 يوم، الحساب اتمسح خلاص');
+            }
+            Http::error(401, 'bad_login', 'البيانات غلط، جرب تاني');
+        }
+
+        Http::json(['token' => Auth::tokenFor($result['id']), 'user' => self::profile($result['id'])]);
     }
 
     private static function profile(string $userId): array

@@ -55,6 +55,25 @@ final class ChatsController
         Http::json(['muted' => $muted, 'muted_until' => $until]);
     }
 
+    /**
+     * Delete a chat for me only. It is not destroyed: it moves to the trash for
+     * 30 days, the other side keeps it, and restoring brings it back untouched.
+     */
+    public static function destroy(string $conversationId): never
+    {
+        $me = Auth::user();
+        $changed = Db::asUser($me['id'], function (PDO $pdo) use ($conversationId, $me): bool {
+            $st = $pdo->prepare('update members set deleted_at = now()
+                                 where conversation_id = :conv and user_id = :me and deleted_at is null');
+            $st->execute([':conv' => $conversationId, ':me' => $me['id']]);
+            return $st->rowCount() > 0;
+        });
+        if (!$changed) {
+            Http::error(404, 'not_found', 'المحادثة دي مش موجودة');
+        }
+        Http::json(['ok' => true, 'trash_days' => 30]);
+    }
+
     public static function index(): never
     {
         $me = Auth::user();
@@ -88,7 +107,8 @@ final class ChatsController
                      and (me.cleared_at is null or m.created_at > me.cleared_at)
                    order by m.created_at desc limit 1
                  ) last_msg on true
-                 where (me.cleared_at is null or last_msg.created_at is not null)
+                 where me.deleted_at is null
+                   and (me.cleared_at is null or last_msg.created_at is not null)
                  order by coalesce(last_msg.created_at, c.updated_at) desc
                  limit 100"
             );
