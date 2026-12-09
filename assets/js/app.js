@@ -4136,6 +4136,8 @@
   var callHangupBtn = document.getElementById('call-hangup');
   var callMuteBtn = document.getElementById('call-mute');
   var callCamBtn = document.getElementById('call-cam');
+  var callSpkBtn = document.getElementById('call-spk');
+  var callShareBtn = document.getElementById('call-share');
 
   var RTC_CONFIG = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
   var activeCall = null;
@@ -4218,6 +4220,8 @@
     callCamBtn.hidden = incomingNow;
     callMuteBtn.classList.remove('on');
     callCamBtn.classList.remove('on');
+    if (callSpkBtn) { callSpkBtn.hidden = incomingNow; callSpkBtn.classList.remove('on'); }
+    if (callShareBtn) { callShareBtn.hidden = incomingNow; callShareBtn.classList.remove('on'); }
   }
 
   function endCall(notify, kind) {
@@ -4231,6 +4235,7 @@
     try { if (c.stream) c.stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
     stopPresence();
     if (window.YoviaSounds) YoviaSounds.stopRing();
+    if (c.screenStream) { try { c.screenStream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {} }
     callRemoteEl.srcObject = null;
     callLocalEl.srcObject = null;
     callLocalEl.hidden = true;
@@ -4350,7 +4355,21 @@
 
   function handleSignal(sig) {
     if (sig.kind === 'offer') {
-      if (!activeCall) incomingCall(sig);
+      if (!activeCall) { incomingCall(sig); return; }
+      if (sig.call_id !== activeCall.id) return;
+      // The other side changed the call (turned a camera on, started sharing
+      // a screen). Answer the new offer so the extra video reaches this end.
+      var pc2 = activeCall.pc;
+      var rePayload = sigPayload(sig) || {};
+      if (!pc2 || !rePayload.sdp) return;
+      if (rePayload.video) activeCall.video = true;
+      pc2.setRemoteDescription({ type: 'offer', sdp: rePayload.sdp })
+        .then(function () { flushIce(); return pc2.createAnswer(); })
+        .then(function (answer) { return pc2.setLocalDescription(answer); })
+        .then(function () {
+          return callSignal('answer', { sdp: pc2.localDescription.sdp, type: pc2.localDescription.type });
+        })
+        .catch(function () {});
       return;
     }
     if (!activeCall || sig.call_id !== activeCall.id) {
@@ -4404,14 +4423,129 @@
     tracks.forEach(function (t) { t.enabled = !on; });
     callMuteBtn.classList.toggle('on', on);
   });
+  /* Ask the other side to accept the tracks we now send. Both ends can do it. */
+  function renegotiate() {
+    if (!activeCall || !activeCall.pc) return Promise.resolve();
+    var pc = activeCall.pc;
+    return pc.createOffer().then(function (offer) {
+      return pc.setLocalDescription(offer);
+    }).then(function () {
+      return callSignal('offer', {
+        sdp: pc.localDescription.sdp,
+        type: pc.localDescription.type,
+        video: !!activeCall.video
+      });
+    }).catch(function () {});
+  }
+
+  /* The camera button opens a camera in the middle of a voice call, sends the
+     video to the other side, and turns it off again without dropping the call. */
   if (callCamBtn) callCamBtn.addEventListener('click', function () {
     if (!activeCall || !activeCall.stream) return;
-    var tracks = activeCall.stream.getVideoTracks();
-    if (!tracks.length) { toast('المكالمة دي صوت بس'); return; }
-    var on = !tracks.every(function (t) { return !t.enabled; });
-    tracks.forEach(function (t) { t.enabled = !on; });
-    callCamBtn.classList.toggle('on', on);
-    callLocalEl.hidden = on;
+    var video = activeCall.stream.getVideoTracks()[0];
+    if (video) {
+      var turningOn = !video.enabled;
+      video.enabled = turningOn;
+      callCamBtn.classList.toggle('on', turningOn);
+      callLocalEl.hidden = !turningOn;
+      if (turningOn) callLocalEl.play().catch(function () {});
+      return;
+    }
+    callCamBtn.classList.add('on');
+    getMedia(true).then(function (stream) {
+      if (!activeCall) { stream.getTracks().forEach(function (t) { t.stop(); }); return; }
+      var track = stream.getVideoTracks()[0];
+      if (!track) throw new Error('no camera');
+      activeCall.stream.addTrack(track);
+      activeCall.video = true;
+      callLocalEl.srcObject = activeCall.stream;
+      callLocalEl.hidden = false;
+      callLocalEl.play().catch(function () {});
+      if (activeCall.pc) {
+        activeCall.videoSender = activeCall.pc.addTrack(track, activeCall.stream);
+      }
+      return renegotiate();
+    }).catch(function (err) {
+      callCamBtn.classList.remove('on');
+      toast('مش قادر أفتح الكاميرا: ' + ((err && err.message) || ''));
+    });
+  });
+
+  /* Screen sharing: desktop browsers only. A phone browser has no screen to share. */
+  function stopShare() {
+    if (!activeCall) return;
+    var screen = activeCall.screenStream;
+    var camTrack = activeCall.stream && activeCall.stream.getVideoTracks()[0];
+    activeCall.screenStream = null;
+    activeCall.sharing = false;
+    if (callShareBtn) callShareBtn.classList.remove('on');
+    if (activeCall.videoSender && camTrack) {
+      activeCall.videoSender.replaceTrack(camTrack).then(function () { return renegotiate(); }).catch(function () {});
+    }
+    if (camTrack) {
+      callLocalEl.srcObject = activeCall.stream;
+      callLocalEl.hidden = !camTrack.enabled;
+    } else {
+      callLocalEl.hidden = true;
+    }
+    if (screen) { try { screen.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {} }
+  }
+
+  if (callShareBtn) callShareBtn.addEventListener('click', function () {
+    if (!activeCall || !activeCall.pc) return;
+    if (activeCall.sharing) { stopShare(); return; }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
+      toast('المتصفح ده مش بيسمح بمشاركة الشاشة، وده بيشتغل على الكمبيوتر بس');
+      return;
+    }
+    navigator.mediaDevices.getDisplayMedia({ video: true, audio: false }).then(function (screen) {
+      if (!activeCall || !activeCall.pc) { screen.getTracks().forEach(function (t) { t.stop(); }); return; }
+      var track = screen.getVideoTracks()[0];
+      if (!track) throw new Error('no screen');
+      activeCall.screenStream = screen;
+      activeCall.sharing = true;
+      activeCall.video = true;
+      if (callShareBtn) callShareBtn.classList.add('on');
+      callLocalEl.srcObject = screen;
+      callLocalEl.hidden = false;
+      callLocalEl.play().catch(function () {});
+      track.onended = function () { stopShare(); };
+      if (activeCall.videoSender) {
+        return activeCall.videoSender.replaceTrack(track).then(function () { return renegotiate(); });
+      }
+      activeCall.videoSender = activeCall.pc.addTrack(track, screen);
+      return renegotiate();
+    }).catch(function (err) {
+      if (err && err.name === 'NotAllowedError') { toast('مشاركة الشاشة اتلغت'); return; }
+      toast('مش قادر أشارك الشاشة: ' + ((err && err.message) || ''));
+    });
+  });
+
+  /* Speaker: a browser can only pick an output device where setSinkId exists
+     (desktop Chrome). On a phone the site cannot move the sound between the
+     earpiece and the loudspeaker, so the button says so instead of pretending. */
+  if (callSpkBtn) callSpkBtn.addEventListener('click', function () {
+    if (!activeCall) return;
+    if (typeof callRemoteEl.setSinkId !== 'function') {
+      toast('المتصفح ده مش بيسمح نغيّر مخرج الصوت من الموقع، استخدم زرار الصوت في الموبايل');
+      return;
+    }
+    var wantOn = !activeCall.spk;
+    navigator.mediaDevices.enumerateDevices().then(function (list) {
+      var outs = list.filter(function (d) { return d.kind === 'audiooutput'; });
+      var target = '';
+      if (wantOn) {
+        var spk = outs.filter(function (d) { return /speaker|لاسلكي|external/i.test(d.label || ''); })[0];
+        target = spk ? spk.deviceId : (outs.length ? outs[outs.length - 1].deviceId : '');
+      }
+      return callRemoteEl.setSinkId(target);
+    }).then(function () {
+      if (!activeCall) return;
+      activeCall.spk = wantOn;
+      callSpkBtn.classList.toggle('on', wantOn);
+    }).catch(function (err) {
+      toast('مش قادر أغيّر مخرج الصوت: ' + ((err && err.message) || ''));
+    });
   });
 
   /* public hook for a future backend: YoviaChat.receive({name, text}) */
