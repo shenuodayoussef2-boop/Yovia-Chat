@@ -796,6 +796,95 @@
     try { return (localStorage.getItem(KEY) || '').length; } catch (err) { return 0; }
   }
 
+  /* ---------------- this device's push state ---------------- */
+
+  function b64Bytes(value) {
+    var padded = (value + '='.repeat((4 - value.length % 4) % 4)).replace(/-/g, '+').replace(/_/g, '/');
+    var raw = atob(padded);
+    var bytes = new Uint8Array(raw.length);
+    for (var i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+    return bytes;
+  }
+
+  function pushApi(path, body) {
+    var base = window.YOVIA_API_URL || location.origin;
+    var tok = '';
+    try { tok = localStorage.getItem('yovia-chat:api-token') || ''; } catch (e) {}
+    return fetch(base + path, {
+      method: body ? 'POST' : 'GET',
+      headers: body
+        ? { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok }
+        : { Authorization: 'Bearer ' + tok },
+      body: body ? JSON.stringify(body) : undefined
+    }).then(function (res) {
+      if (!res.ok) throw new Error('السيرفر رفض (' + res.status + ')');
+      return res.json().catch(function () { return {}; });
+    });
+  }
+
+  function currentSubscription() {
+    if (!('serviceWorker' in navigator) || !('PushManager' in window)) return Promise.resolve(null);
+    return navigator.serviceWorker.getRegistration().then(function (reg) {
+      if (!reg) return null;
+      return reg.pushManager.getSubscription();
+    }).catch(function () { return null; });
+  }
+
+  function checkPushState() {
+    var line = document.getElementById('push-state');
+    if (!line) return;
+    if (typeof Notification === 'undefined' || !('PushManager' in window)) {
+      line.textContent = 'المتصفح ده مش بيدعم إشعارات الويب.';
+      return;
+    }
+    currentSubscription().then(function (sub) {
+      if (Notification.permission === 'denied') {
+        line.textContent = 'المتصفح رافض الإشعارات للموقع ده. افتح إعدادات الموقع في المتصفح واسمح بالإشعارات، وبعدين اضغط الزرار.';
+      } else if (sub) {
+        line.textContent = 'الجهاز ده متسجل للإشعارات ✅ وهتوصلك حتى لو التطبيق مقفول.';
+      } else if (Notification.permission === 'granted') {
+        line.textContent = 'الإشعارات مسموحة من المتصفح، بس الجهاز لسه مش متسجل على السيرفر. اضغط الزرار تحت.';
+      } else {
+        line.textContent = 'لسه مطلبناش إذن الإشعارات من المتصفح. اضغط الزرار تحت.';
+      }
+    });
+  }
+
+  function enablePushNow() {
+    var line = document.getElementById('push-state');
+    var say = function (text) { if (line) line.textContent = text; };
+    if (typeof Notification === 'undefined' || !('PushManager' in window)) {
+      say('المتصفح ده مش بيدعم إشعارات الويب.');
+      return Promise.resolve();
+    }
+    say('بنسأل المتصفح...');
+    return Notification.requestPermission().then(function (perm) {
+      if (perm !== 'granted') throw new Error('الإذن مش متاح (' + perm + ')');
+      return navigator.serviceWorker.register('sw.js');
+    }).then(function (reg) {
+      return pushApi('/api/push/key').then(function (data) {
+        if (!data || !data.publicKey) throw new Error('مفيش مفتاح إشعارات على السيرفر');
+        return reg.pushManager.getSubscription().then(function (sub) {
+          return sub || reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64Bytes(data.publicKey) });
+        });
+      });
+    }).then(function (sub) {
+      var json = sub.toJSON ? sub.toJSON() : { endpoint: sub.endpoint, keys: {} };
+      return pushApi('/api/push/subscribe', { endpoint: sub.endpoint, keys: json.keys || {} });
+    }).then(function () {
+      say('الجهاز ده متسجل للإشعارات ✅ وهتوصلك حتى لو التطبيق مقفول.');
+    }).catch(function (err) {
+      say('مش قادر أسجل الجهاز: ' + ((err && err.message) || 'سبب مش معروف'));
+    });
+  }
+
+  function pushPanelHtml() {
+    return '<div class="snd-section"><div class="snd-title">الإشعارات على الجهاز ده</div>' +
+      '<div class="snd-note" id="push-state">بنتأكد من الحالة...</div>' +
+      '<div class="snd-add"><button type="button" class="snd-btn" id="push-enable">شغّل الإشعارات على الجهاز ده</button></div>' +
+      '</div>';
+  }
+
   function renderDetail(key) {
     detailTitle.textContent = DETAILS[key] || 'تفاصيل';
     var s = state.settings;
@@ -906,7 +995,13 @@
         '</div></div>';
     }
 
+    if (key === 'notifications') html = pushPanelHtml() + html;
     detailBody.innerHTML = html;
+    if (key === 'notifications') {
+      checkPushState();
+      var pushBtn = document.getElementById('push-enable');
+      if (pushBtn) pushBtn.addEventListener('click', function () { enablePushNow(); });
+    }
   }
 
   function countMessages() {
@@ -3889,11 +3984,12 @@
 
   function loadMessages(conv, quiet) {
     return YoviaApi.messages(conv.id).then(function (res) {
-      var known = {};
+      var known = conv.seenIds || (conv.seenIds = {});
       var wasLoaded = !!conv.loaded;
       (conv.messages || []).forEach(function (m) { known[m.id] = 1; });
       conv.messages = ((res && res.messages) || []).map(mapServerMessage);
       var arrived = conv.messages.filter(function (m) { return m.dir === 'in' && !known[m.id]; });
+      conv.messages.forEach(function (m) { known[m.id] = 1; });
       if (wasLoaded && arrived.length && window.YoviaSounds && !document.hidden) YoviaSounds.ping();
       conv.peer = (res && res.peer) || null;
       conv.loaded = true;

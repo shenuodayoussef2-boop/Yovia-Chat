@@ -1068,7 +1068,7 @@ button.cam-badge:hover { background: var(--slate-2); }
 .bubble.is-deleted { opacity: .8; }
 .bubble .tick { display: inline-flex; align-items: center; margin-inline-start: 4px; vertical-align: middle; }
 .bubble .tick.is-delivered svg { color: rgba(255, 255, 255, .8); }
-.bubble .tick.is-read svg { color: var(--gold, #c9a14a); }
+.bubble .tick.is-read svg { color: #34b7f1; }
 
 /* ---- status viewers ---- */
 .viewer-views {
