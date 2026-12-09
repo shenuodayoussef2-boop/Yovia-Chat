@@ -84,7 +84,10 @@ final class TrashController
             Http::error(422, 'bad_id', 'مفيش حاجة بالمعرف ده');
         }
 
-        $ok = Db::asUser($me['id'], function (PDO $pdo) use ($me, $kind, $id): bool {
+        // Owner connection: the row level policies on messages only allow touching a
+        // live message. The WHERE clause below is what proves the caller may restore
+        // this row, so the ownership check stays inside the statement itself.
+        $ok = Db::asOwner(function (PDO $pdo) use ($me, $kind, $id): bool {
             if ($kind === 'message') {
                 $st = $pdo->prepare('update messages set deleted_at = null
                                      where id = :id and sender_id = :me and deleted_at is not null');
