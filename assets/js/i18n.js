@@ -572,6 +572,19 @@
  "اسم المستخدم بيتغير من الزرار اللي فوق.": "The username is changed from the button above."
 };
 
+  // Notes that came out of the page markup as HTML fragments: the plain text
+  // is what the screen shows, so it gets the same wording.
+  var EXTRA = {
+ "جوه يوفيا شات، المحادثة مع يوفيا بتفتح من زرار المحادثة الجديدة.": "Inside Yovia Chat, the chat with Yovia opens from the new chat button.",
+ "مفيش خطط مدفوعة ولا جواهر في يوفيا شات دلوقتي، فمفيش حاجة بتتخصم منك.": "There are no paid plans or gems in Yovia Chat right now, so nothing is charged to you.",
+ "مفيش سيرفر لسه، فالأعضاء دول أسماء محفوظة على الجهاز، والرسايل مش بتوصلهم.": "There is no server yet, so these members are names saved on the device and messages do not reach them.",
+ "تسجيل الخروج بيمسح الجلسة والمحادثات المحفوظة على الجهاز ده.": "Signing out clears the session and the chats saved on this device.",
+ "كل جهاز مربوط بياخد جلسة لوحده. لو قفلته من هنا، أول طلب منه بيترفض على طول.": "Every linked device gets its own session. If you lock it here, its next request is refused straight away.",
+ "الأرقام دي محسوبة من اللي محفوظ على الجهاز ده. مسح المحادثات بيمسح نسخة الجهاز بس.": "These numbers are counted from what is saved on this device. Clearing chats clears the copy on the device only.",
+ "لو حصلت مشكلة في يوفيا شات، اكتبها هنا وهتتحول لتذكرة لما الدعم يتوصل.": "If something went wrong in Yovia Chat, write it here and it becomes a ticket once support is connected."
+};
+  Object.keys(EXTRA).forEach(function (k) { if (!(k in EN)) EN[k] = EXTRA[k]; });
+
   var KEY = 'yovia-chat:lang';
   var lang = 'ar';
   try { if (localStorage.getItem(KEY) === 'en') lang = 'en'; } catch (e) {}
