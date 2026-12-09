@@ -368,6 +368,7 @@
 
   function renderThread(conv) {
     threadName.textContent = conv.name;
+    updateBlockedNote(conv);
     threadStatus.textContent = threadStatusText(conv);
     threadAvatar.className = 'avatar avatar-xs';
     paintAvatar(threadAvatar, conv);
@@ -3270,11 +3271,9 @@
     });
   }
 
-  function loadMessages(conv, quiet) {
-    return YoviaApi.messages(conv.id).then(function (res) {
-      var mine = server.user ? server.user.id : null;
-      conv.messages = ((res && res.messages) || []).map(function (m) {
-        return {
+  function mapServerMessage(m) {
+    var mine = server.user ? server.user.id : null;
+    return {
           id: m.id,
           text: m.body || '',
           dir: m.sender_id === mine ? 'out' : 'in',
@@ -3291,8 +3290,150 @@
             image: !!m.reply.image,
             deleted: !!m.reply.deleted
           } : null
-        };
+    };
+  }
+
+  /* ---------------- search inside one conversation ---------------- */
+
+  var searchBar = document.getElementById('thread-search-bar');
+  var searchInput = document.getElementById('thread-search-input');
+  var searchResults = document.getElementById('thread-search-results');
+  var searchBtn = document.getElementById('thread-search');
+  var searchTimer = null;
+
+  function closeSearch() {
+    if (searchBar) { searchBar.hidden = true; }
+    if (searchResults) { searchResults.hidden = true; searchResults.innerHTML = ''; }
+    if (searchInput) { searchInput.value = ''; }
+  }
+
+  function highlightMessage(id) {
+    var node = threadEl.querySelector('[data-msg-id="' + id + '"]');
+    if (!node) return false;
+    node.scrollIntoView({ block: 'center' });
+    node.classList.add('msg-hit');
+    setTimeout(function () { node.classList.remove('msg-hit'); }, 1700);
+    return true;
+  }
+
+  function jumpToResult(conv, id, createdAt) {
+    closeSearch();
+    if (highlightMessage(id)) { return; }
+    var before = new Date(Date.parse(createdAt) + 1000).toISOString();
+    YoviaApi.messagesBefore(conv.id, before, 50).then(function (res) {
+      var older = ((res && res.messages) || []).map(mapServerMessage);
+      var seen = {};
+      conv.messages.forEach(function (m) { seen[m.id] = true; });
+      older.forEach(function (m) { if (!seen[m.id]) { conv.messages.push(m); } });
+      conv.messages.sort(function (a, b) { return a.ts - b.ts; });
+      renderThread(conv);
+      if (!highlightMessage(id)) { toast('مش لاقي الرسالة دي في المحادثة'); }
+    }).catch(function () { toast('مش قادر أفتح الرسالة دي'); });
+  }
+
+  function renderSearchResults(conv, query, rows) {
+    if (!searchResults) return;
+    searchResults.innerHTML = '';
+    if (!rows.length) {
+      var empty = document.createElement('div');
+      empty.className = 'search-empty';
+      empty.textContent = 'مفيش رسايل فيها «' + query + '»';
+      searchResults.appendChild(empty);
+    } else {
+      rows.forEach(function (row) {
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'search-hit';
+        var top = document.createElement('div');
+        top.className = 'hit-top';
+        var who = document.createElement('span');
+        who.textContent = row.sender_name || '';
+        var when = document.createElement('span');
+        when.textContent = new Date(row.created_at).toLocaleString('ar-EG', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+        top.appendChild(who);
+        top.appendChild(when);
+        var body = document.createElement('div');
+        body.className = 'hit-body';
+        var text = row.body || '';
+        var idx = text.toLowerCase().indexOf(query.toLowerCase());
+        if (idx >= 0) {
+          body.appendChild(document.createTextNode(text.slice(0, idx)));
+          var mark = document.createElement('mark');
+          mark.textContent = text.slice(idx, idx + query.length);
+          body.appendChild(mark);
+          body.appendChild(document.createTextNode(text.slice(idx + query.length)));
+        } else {
+          body.textContent = text;
+        }
+        b.appendChild(top);
+        b.appendChild(body);
+        b.addEventListener('click', function () { jumpToResult(conv, row.id, row.created_at); });
+        searchResults.appendChild(b);
       });
+    }
+    searchResults.hidden = false;
+  }
+
+  function runSearch(conv, query) {
+    if (!conv || !conv.server || !window.YoviaApi || !YoviaApi.token()) return;
+    YoviaApi.searchChat(conv.id, query).then(function (res) {
+      renderSearchResults(conv, query, (res && res.messages) || []);
+    }).catch(function (e) {
+      toast((e && e.message) ? e.message : 'البحث ما اشتغلش');
+    });
+  }
+
+  if (searchBtn) {
+    searchBtn.addEventListener('click', function (event) {
+      event.preventDefault();
+      var conv = find(currentId);
+      if (!conv || !conv.server) { toast('البحث بيحتاج تكون متوصل بالحساب'); return; }
+      searchBar.hidden = false;
+      searchInput.focus();
+    });
+  }
+  if (searchInput) {
+    searchInput.addEventListener('input', function () {
+      var conv = find(currentId);
+      if (!conv) return;
+      var q = searchInput.value.trim();
+      if (searchTimer) clearTimeout(searchTimer);
+      if (q.length < 2) {
+        searchResults.hidden = true;
+        searchResults.innerHTML = '';
+        return;
+      }
+      searchTimer = setTimeout(function () { runSearch(conv, q); }, 260);
+    });
+  }
+  if (document.getElementById('thread-search-close')) {
+    document.getElementById('thread-search-close').addEventListener('click', closeSearch);
+  }
+
+  function updateBlockedNote(conv) {
+    var note = document.getElementById('blocked-note');
+    if (!note) return;
+    var blocked = !!(conv && conv.otherId && state.blocked && state.blocked.indexOf(conv.otherId) !== -1);
+    note.hidden = !blocked;
+  }
+
+  if (document.getElementById('blocked-unblock')) {
+    document.getElementById('blocked-unblock').addEventListener('click', function () {
+      var conv = find(currentId);
+      if (!conv || !conv.otherId) return;
+      YoviaApi.unblockUser(conv.otherId).then(function () {
+        state.blocked = (state.blocked || []).filter(function (id) { return id !== conv.otherId; });
+        updateBlockedNote(conv);
+        toast('الحظر اتلغى');
+      }).catch(function (e) {
+        toast((e && e.message) ? e.message : 'مش قادر ألغي الحظر دلوقتي');
+      });
+    });
+  }
+
+  function loadMessages(conv, quiet) {
+    return YoviaApi.messages(conv.id).then(function (res) {
+      conv.messages = ((res && res.messages) || []).map(mapServerMessage);
       conv.peer = (res && res.peer) || null;
       conv.loaded = true;
       if (conv.messages.length) conv.updatedAt = conv.messages[conv.messages.length - 1].ts;

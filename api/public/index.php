@@ -53,6 +53,7 @@ $routes = [
     ['DELETE', '#^/api/chats/([0-9a-fA-F-]{36})/messages/([0-9a-fA-F-]{36})$#', 'MessagesController::destroy'],
     ['POST',   '#^/api/chats/([0-9a-fA-F-]{36})/clear$#',             'MessagesController::clear'],
     ['GET',    '#^/api/chats/([0-9a-fA-F-]{36})/messages$#',         'MessagesController::index'],
+    ['GET',    '#^/api/chats/([0-9a-fA-F-]{36})/search$#',           'MessagesController::search'],
     ['POST',   '#^/api/chats/([0-9a-fA-F-]{36})/messages$#',         'MessagesController::store'],
     ['POST',   '#^/api/chats/([0-9a-fA-F-]{36})/images$#',           'MessagesController::upload'],
     ['GET',    '#^/api/statuses$#',                                  'MiscController::statuses'],

@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/yovia.css?v=34">
+<link rel="stylesheet" href="assets/css/yovia.css?v=35">
 </head>
 <body>
 
@@ -41,6 +41,9 @@
         <nav class="topbar-actions">
           <button class="icon-btn" type="button" aria-label="المكالمات" id="top-calls">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.6 3.5 9 3l1.7 4-2 1.4a12 12 0 0 0 5.9 5.9l1.4-2 4 1.7-.5 2.4a2 2 0 0 1-2.2 1.6C10.6 19.4 4.6 13.4 4 5.7a2 2 0 0 1 1.6-2.2Z"/></svg>
+          </button>
+          <button class="icon-btn" type="button" aria-label="ابحث في المحادثة" id="thread-search">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="11" cy="11" r="6.4"/><path d="m16 16 4.2 4.2"/></svg>
           </button>
           <button class="icon-btn" type="button" aria-label="فيديو" data-toast="مكالمات الفيديو لسه مش متوصلة">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="12" height="12" rx="3"/><path d="M15 11l5-3v8l-5-3"/></svg>
@@ -96,6 +99,14 @@
         </div>
       </header>
 
+      <div class="thread-search" id="thread-search-bar" hidden>
+        <input id="thread-search-input" type="search" placeholder="ابحث في المحادثة" aria-label="ابحث في المحادثة" autocomplete="off">
+        <button class="icon-btn" type="button" id="thread-search-close" aria-label="إغلاق البحث">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+      <div class="search-results" id="thread-search-results" hidden></div>
+
       <div class="thread" id="thread"></div>
 
       <div class="reply-bar" id="reply-bar" hidden>
@@ -106,6 +117,11 @@
         <button class="icon-btn" type="button" id="reply-cancel" aria-label="إلغاء الرد">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
         </button>
+      </div>
+
+      <div class="blocked-note" id="blocked-note" hidden>
+        <span>أنت حظرت الشخص ده، مش هيقدر يبعتلك ولا يشوف حالاتك.</span>
+        <button type="button" id="blocked-unblock">إلغاء الحظر</button>
       </div>
 
       <form class="composer" id="composer" autocomplete="off">
@@ -750,9 +766,9 @@
 </div>
 
 <script>window.YOVIA_API_URL = window.location.origin;</script>
-<script src="assets/js/push.js?v=34"></script>
-<script src="assets/js/qrcode.js?v=34"></script>
-    <script src="assets/js/api.js?v=34"></script>
-<script src="assets/js/app.js?v=34"></script>
+<script src="assets/js/push.js?v=35"></script>
+<script src="assets/js/qrcode.js?v=35"></script>
+    <script src="assets/js/api.js?v=35"></script>
+<script src="assets/js/app.js?v=35"></script>
 </body>
 </html>

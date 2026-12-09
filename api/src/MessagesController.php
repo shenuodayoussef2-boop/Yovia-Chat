@@ -188,6 +188,42 @@ final class MessagesController
     }
 
     /** Upload an image for this conversation and send it as a message. */
+    /** Search this conversation's messages, newest first. */
+    public static function search(string $conversationId): never
+    {
+        $me = Auth::user();
+        $q = trim((string) Http::query('q', ''));
+        if (mb_strlen($q) > 60) {
+            $q = mb_substr($q, 0, 60);
+        }
+        if (mb_strlen($q) < 2) {
+            Http::json(['messages' => [], 'query' => $q]);
+        }
+        $rows = Db::asUser($me['id'], function (PDO $pdo) use ($conversationId, $me, $q): array {
+            Guard::member($pdo, $conversationId);
+            $st = $pdo->prepare(
+                "select m.id, m.body, m.created_at, m.sender_id, p.display_name as sender_name
+                 from messages m
+                 join profiles p on p.id = m.sender_id
+                 join members me on me.conversation_id = m.conversation_id and me.user_id = :me_clear
+                 where m.conversation_id = :conv
+                   and m.deleted_at is null
+                   and m.body ilike :q
+                   and (me.cleared_at is null or m.created_at > me.cleared_at)
+                   and not exists (select 1 from message_hides h
+                                    where h.message_id = m.id and h.user_id = :me_hide)
+                 order by m.created_at desc
+                 limit 50"
+            );
+            $st->execute([
+                ':conv' => $conversationId, ':me_clear' => $me['id'], ':me_hide' => $me['id'],
+                ':q' => '%' . $q . '%',
+            ]);
+            return $st->fetchAll();
+        });
+        Http::json(['messages' => $rows, 'query' => $q]);
+    }
+
     public static function upload(string $conversationId): never
     {
         $me = Auth::user();

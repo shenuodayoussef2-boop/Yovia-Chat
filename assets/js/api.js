@@ -106,6 +106,8 @@
     clearChat: function (id) { return request('POST', '/api/chats/' + id + '/clear'); },
 
     messages: function (id) { return request('GET', '/api/chats/' + id + '/messages'); },
+    messagesBefore: function (id, before, limit) { return request('GET', '/api/chats/' + id + '/messages?before=' + encodeURIComponent(before) + '&limit=' + (limit || 50)); },
+    searchChat: function (id, q) { return request('GET', '/api/chats/' + id + '/search?q=' + encodeURIComponent(q)); },
     send: function (id, body) { return request('POST', '/api/chats/' + id + '/messages', body); },
     sendImage: function (id, file, text, replyTo) {
       var form = new FormData();
