@@ -4146,6 +4146,17 @@
   var callShareBtn = document.getElementById('call-share');
 
   var RTC_CONFIG = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
+
+  // The relay credentials come from the server, never from the page.
+  function loadRtcConfig() {
+    if (!window.YoviaApi || !YoviaApi.rtcConfig) return Promise.resolve(RTC_CONFIG);
+    return YoviaApi.rtcConfig().then(function (res) {
+      if (res && res.iceServers && res.iceServers.length) {
+        RTC_CONFIG = { iceServers: res.iceServers };
+      }
+      return RTC_CONFIG;
+    }).catch(function () { return RTC_CONFIG; });
+  }
   var activeCall = null;
   var callSince = '';   // '' lets the server pick a recent window, so a wrong device clock cannot lose a call
   var callPollTimer = null;
@@ -4289,7 +4300,7 @@
     watchPresence(conv.id);
     if (window.YoviaSounds) YoviaSounds.ring();
 
-    getMedia(withVideo).then(function (stream) {
+    loadRtcConfig().then(function () { return getMedia(withVideo); }).then(function (stream) {
       if (!activeCall) { stream.getTracks().forEach(function (t) { t.stop(); }); return; }
       activeCall.stream = stream;
       callLocalEl.srcObject = stream;
@@ -4318,7 +4329,7 @@
     if (window.YoviaSounds) YoviaSounds.stopRing();
     resetCallButtons('callee', false);
     setCallStatus('بيوصل…');
-    getMedia(withVideo).then(function (stream) {
+    loadRtcConfig().then(function () { return getMedia(withVideo); }).then(function (stream) {
       if (!activeCall) { stream.getTracks().forEach(function (t) { t.stop(); }); return; }
       activeCall.stream = stream;
       callLocalEl.srcObject = stream;
