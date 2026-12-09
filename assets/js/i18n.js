@@ -630,6 +630,12 @@
     var target = root && root.nodeType ? root : document.body;
     if (!target) return;
     busy = true;
+    if (target.nodeType === 3) {
+      var own = translate(target.nodeValue);
+      if (own !== target.nodeValue) target.nodeValue = own;
+      busy = false;
+      return;
+    }
     try { walkText(target); walkAttrs(target); } finally { busy = false; }
   }
 
