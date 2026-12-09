@@ -19,7 +19,7 @@ final class MessagesController
             $ack->execute([':conv' => $conversationId, ':me' => $me['id']]);
 
             $sql = "select m.id, m.conversation_id, m.sender_id, m.body, m.image_path, m.sticker, m.created_at,
-                           m.deleted_at, m.reply_to_id,
+                           m.deleted_at, m.reply_to_id, m.file_path, m.file_name, m.file_mime, m.file_size,
                            p.display_name as sender_name, p.is_assistant,
                            r.body as reply_body, r.image_path as reply_image_path,
                            r.deleted_at as reply_deleted_at, rp.display_name as reply_sender
@@ -56,11 +56,17 @@ final class MessagesController
 
             $message['deleted'] = $deleted;
             if ($deleted) {
-                // Delete-for-everyone must not leak the words or the picture.
+                // Delete-for-everyone must not leak the words, the picture or the file.
                 $message['body'] = '';
                 $message['image_path'] = null;
+                $message['file_path'] = null;
+                $message['file_name'] = null;
+                $message['file_mime'] = null;
+                $message['file_size'] = null;
             }
             $message['image_url'] = $deleted ? null : Storage::signedUrl($message['image_path']);
+            $message['file_url'] = $deleted ? null : Storage::signedUrl($message['file_path']);
+            unset($message['file_path']);
             $message['sticker'] = !$deleted && !empty($message['sticker']);
             $message['delivered'] = $mine && $deliveredAt !== null && $ts <= $deliveredAt;
             $message['read'] = $mine && $readAt !== null && $ts <= $readAt;
@@ -290,6 +296,111 @@ final class MessagesController
     }
 
     /**
+     * Any other kind of file: a document, a PDF, a zip. Kept in the same private
+     * bucket as pictures, with the name, type and size kept on the row so the
+     * thread can show a file row instead of a picture.
+     */
+    public static function uploadFile(string $conversationId): never
+    {
+        $me = Auth::user();
+        if (!isset($_FILES['file']) || !is_array($_FILES['file']) || ($_FILES['file']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
+            Http::error(422, 'no_file', 'مفيش ملف مرفوع');
+        }
+        $file = $_FILES['file'];
+        $size = (int) $file['size'];
+        if ($size <= 0) {
+            Http::error(422, 'empty_file', 'الملف فاضي');
+        }
+        if ($size > 25 * 1024 * 1024) {
+            Http::error(422, 'too_big', 'الملف أكبر من 25 ميجا، جرب ملف أصغر');
+        }
+
+        $name = self::safeFileName((string) ($file['name'] ?? 'file'));
+        $mime = '';
+        if (function_exists('finfo_open')) {
+            $finfo = finfo_open(FILEINFO_MIME_TYPE);
+            if ($finfo !== false) {
+                $mime = (string) finfo_file($finfo, (string) $file['tmp_name']);
+                finfo_close($finfo);
+            }
+        }
+        if ($mime === '') {
+            $mime = (string) ($file['type'] ?? 'application/octet-stream');
+        }
+        if ($mime === '') {
+            $mime = 'application/octet-stream';
+        }
+        $extension = strtolower((string) pathinfo($name, PATHINFO_EXTENSION));
+        if (preg_match('/^[a-z0-9]{1,10}$/', $extension) !== 1) {
+            $extension = 'bin';
+        }
+
+        $replyTo = isset($_POST['reply_to_id']) && $_POST['reply_to_id'] !== '' ? (string) $_POST['reply_to_id'] : null;
+
+        Db::asUser($me['id'], function (PDO $pdo) use ($conversationId, $replyTo, $me): void {
+            Guard::member($pdo, $conversationId);
+            Guard::notBlocked($pdo, $conversationId, $me['id']);
+            if ($replyTo !== null) {
+                self::assertReplyTarget($pdo, $conversationId, $replyTo);
+            }
+        });
+
+        $path = $conversationId . '/file-' . bin2hex(random_bytes(12)) . '.' . $extension;
+        Storage::put($path, (string) file_get_contents((string) $file['tmp_name']), $mime);
+
+        $body = trim((string) ($_POST['body'] ?? ''));
+        $message = Db::asUser($me['id'], function (PDO $pdo) use ($conversationId, $me, $path, $body, $replyTo, $name, $mime, $size): array {
+            $st = $pdo->prepare(
+                'insert into messages (conversation_id, sender_id, body, file_path, file_name, file_mime, file_size, reply_to_id)
+                 values (:conv, :sender, :body, :path, :name, :mime, :size, :reply)
+                 returning id, conversation_id, sender_id, body, file_path, file_name, file_mime, file_size, created_at, reply_to_id'
+            );
+            $st->execute([
+                ':conv' => $conversationId,
+                ':sender' => $me['id'],
+                ':body' => $body,
+                ':path' => $path,
+                ':name' => $name,
+                ':mime' => $mime,
+                ':size' => $size,
+                ':reply' => $replyTo,
+            ]);
+            $row = $st->fetch() ?: [];
+            if ($replyTo !== null && $row !== []) {
+                $row['reply'] = self::replyPreview($pdo, $replyTo);
+            }
+            return $row;
+        });
+
+        $message['sender_name'] = $me['display_name'];
+        $message['image_url'] = null;
+        $message['file_url'] = Storage::signedUrl($message['file_path'] ?? null);
+        unset($message['file_path']);
+        $message['delivered'] = false;
+        $message['read'] = false;
+        $message['deleted'] = false;
+        Http::json(['message' => $message], 201);
+    }
+
+    /** A display name only: no folders, no control characters, never empty. */
+    private static function safeFileName(string $raw): string
+    {
+        $name = str_replace('\\', '/', $raw);
+        $name = (string) substr((string) strrchr('/' . $name, '/'), 1);
+        $name = preg_replace('/[\x00-\x1F\x7F]/u', '', $name) ?? '';
+        $name = trim($name);
+        if ($name === '') {
+            $name = 'file';
+        }
+        if (mb_strlen($name) > 120) {
+            $extension = (string) pathinfo($name, PATHINFO_EXTENSION);
+            $base = $extension !== '' ? mb_substr($name, 0, 100) : mb_substr($name, 0, 120);
+            $name = $base;
+        }
+        return $name;
+    }
+
+    /**
      * Delete a message: scope=me hides it for the caller only, scope=all wipes the
      * text and the picture for everyone and is refused unless the caller sent it.
      */
@@ -321,26 +432,31 @@ final class MessagesController
             Http::json(['ok' => true, 'scope' => 'me']);
         }
 
-        $imagePath = Db::asOwner(function (PDO $pdo) use ($conversationId, $messageId, $me): ?string {
-            $st = $pdo->prepare('select image_path from messages
+        $stored = Db::asOwner(function (PDO $pdo) use ($conversationId, $messageId, $me): ?array {
+            $st = $pdo->prepare('select image_path, file_path from messages
                                  where id = :msg and conversation_id = :conv and sender_id = :me and deleted_at is null');
             $st->execute([':msg' => $messageId, ':conv' => $conversationId, ':me' => $me['id']]);
             $row = $st->fetch();
             if ($row === false) {
                 return null;
             }
-            $path = $row['image_path'] !== null ? (string) $row['image_path'] : '';
-            $up = $pdo->prepare("update messages set deleted_at = now(), body = '', image_path = null
+            $up = $pdo->prepare("update messages set deleted_at = now(), body = '', image_path = null,
+                                        file_path = null, file_name = null, file_mime = null, file_size = null
                                  where id = :msg and conversation_id = :conv and sender_id = :me");
             $up->execute([':msg' => $messageId, ':conv' => $conversationId, ':me' => $me['id']]);
-            return $path;
+            return [
+                $row['image_path'] !== null ? (string) $row['image_path'] : '',
+                $row['file_path'] !== null ? (string) $row['file_path'] : '',
+            ];
         });
 
-        if ($imagePath === null) {
+        if ($stored === null) {
             Http::error(404, 'not_found', 'مش هتقدر تمسح الرسالة دي للكل، امسحها عندك بس');
         }
-        if ($imagePath !== '') {
-            Storage::remove($imagePath);
+        foreach ($stored as $path) {
+            if ($path !== '') {
+                Storage::remove($path);
+            }
         }
         Http::json(['ok' => true, 'scope' => 'all']);
     }
@@ -429,6 +545,7 @@ final class MessagesController
             'sender' => (string) $row['display_name'],
             'body' => $gone ? '' : mb_substr((string) $row['body'], 0, 120),
             'image' => !$gone && $row['image_path'] !== null,
+            'file' => !$gone && $row['file_name'] !== null,
             'deleted' => $gone,
         ];
     }

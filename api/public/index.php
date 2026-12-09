@@ -57,6 +57,7 @@ $routes = [
     ['GET',    '#^/api/chats/([0-9a-fA-F-]{36})/search$#',           'MessagesController::search'],
     ['POST',   '#^/api/chats/([0-9a-fA-F-]{36})/messages$#',         'MessagesController::store'],
     ['POST',   '#^/api/chats/([0-9a-fA-F-]{36})/images$#',           'MessagesController::upload'],
+    ['POST',   '#^/api/chats/([0-9a-fA-F-]{36})/files$#',            'MessagesController::uploadFile'],
     ['GET',    '#^/api/statuses$#',                                  'MiscController::statuses'],
     ['POST',   '#^/api/statuses$#',                                  'MiscController::postStatus'],
     ['POST',   '#^/api/statuses/media$#',                            'MiscController::postStatusMedia'],

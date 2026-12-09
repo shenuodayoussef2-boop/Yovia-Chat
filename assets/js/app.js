@@ -162,7 +162,7 @@
     var m = lastMessage(conv);
     if (!m) return conv.isGroup ? 'جروب جديد' : 'محادثة جديدة';
     var prefix = m.dir === 'out' ? 'أنت: ' : (conv.isGroup && m.sender ? m.sender + ': ' : '');
-    return prefix + (m.sticker ? 'استيكر' : (m.image ? 'صورة' : m.text));
+    return prefix + (m.sticker ? 'استيكر' : (m.image ? 'صورة' : (m.file ? (m.file.name || 'ملف') : m.text)));
   }
 
   function threadStatusText(conv) {
@@ -440,8 +440,37 @@
         }
         bubble.appendChild(pic);
       }
+      if (m.file) {
+        var frow = document.createElement('a');
+        frow.className = 'bubble-file';
+        frow.href = m.file.url;
+        frow.target = '_blank';
+        frow.rel = 'noopener';
+        frow.setAttribute('download', m.file.name || 'file');
+        var ficon = document.createElement('span');
+        ficon.className = 'file-icon';
+        ficon.textContent = fileBadge(m.file.name);
+        var fmeta = document.createElement('span');
+        fmeta.className = 'file-meta';
+        var fname = document.createElement('span');
+        fname.className = 'file-name';
+        fname.textContent = m.file.name || 'ملف';
+        var fsub = document.createElement('span');
+        fsub.className = 'file-sub';
+        fsub.textContent = fileSizeText(m.file.size);
+        fmeta.appendChild(fname);
+        fmeta.appendChild(fsub);
+        var fdl = document.createElement('span');
+        fdl.className = 'file-dl';
+        fdl.textContent = '\u2913';
+        frow.appendChild(ficon);
+        frow.appendChild(fmeta);
+        frow.appendChild(fdl);
+        bubble.classList.add('has-file');
+        bubble.appendChild(frow);
+      }
       if (m.text) bubble.appendChild(document.createTextNode(m.text));
-      if (m.deleted && !m.text && !m.image) {
+      if (m.deleted && !m.text && !m.image && !m.file) {
         var gone = document.createElement('span');
         gone.className = 'bubble-gone';
         gone.textContent = 'الرسالة دي اتمسحت';
@@ -3031,11 +3060,46 @@
     });
   });
 
+  function fileSizeText(bytes) {
+    var n = Number(bytes) || 0;
+    if (n < 1024) return n + ' بايت';
+    if (n < 1024 * 1024) return Math.round(n / 1024) + ' كيلو';
+    return (n / (1024 * 1024)).toFixed(1) + ' ميجا';
+  }
+
+  function fileBadge(name) {
+    var parts = String(name || '').split('.');
+    var ext = parts.length > 1 ? parts.pop().toUpperCase() : '';
+    return ext && ext.length <= 4 ? ext : 'ملف';
+  }
+
+  function sendFile(file) {
+    var conv = find(currentId);
+    if (!conv) return;
+    if (!(server.on && conv.server && window.YoviaApi)) {
+      toast('المرفقات بتحتاج تكون متوصل بالحساب');
+      return;
+    }
+    if (file.size > 25 * 1024 * 1024) {
+      toast('الملف أكبر من 25 ميجا، جرب ملف أصغر');
+      return;
+    }
+    toast('بيبعت الملف…');
+    YoviaApi.sendFile(conv.id, file, '', replyTarget ? replyTarget.id : null).then(function () {
+      clearReplyTarget();
+      return loadMessages(conv, true);
+    }).catch(function (err) {
+      toast((err && err.message) || 'الملف ما اتبعتش');
+    });
+  }
+
   document.getElementById('pick-photo').addEventListener('click', function () { filePhoto.click(); });
   filePhoto.addEventListener('change', function () {
     var file = filePhoto.files && filePhoto.files[0];
     filePhoto.value = '';
-    if (file) sendImage(file);
+    if (!file) return;
+    if (file.type && file.type.indexOf('image/') === 0) { sendImage(file); return; }
+    sendFile(file);
   });
 
   lightbox.addEventListener('click', closeLightbox);
@@ -3398,6 +3462,7 @@
           ts: Date.parse(m.created_at) || Date.now(),
           sender: m.is_assistant ? ASSISTANT_NAME : (m.sender_name || null),
           image: m.image_url || null,
+          file: m.file_url ? { url: m.file_url, name: m.file_name || 'ملف', mime: m.file_mime || '', size: m.file_size || 0 } : null,
           sticker: !!m.sticker,
           deleted: !!m.deleted,
           delivered: !!m.delivered,

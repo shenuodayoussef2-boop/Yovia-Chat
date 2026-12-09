@@ -118,6 +118,14 @@
       return request('POST', '/api/chats/' + id + '/images', form);
     },
 
+    sendFile: function (id, file, text, replyTo) {
+      var form = new FormData();
+      form.append('file', file);
+      if (text) form.append('body', text);
+      if (replyTo) form.append('reply_to_id', replyTo);
+      return request('POST', '/api/chats/' + id + '/files', form);
+    },
+
     statuses: function () { return request('GET', '/api/statuses'); },
     postStatus: function (body) { return request('POST', '/api/statuses', body); },
     postStatusMedia: function (kind, file, body) {
