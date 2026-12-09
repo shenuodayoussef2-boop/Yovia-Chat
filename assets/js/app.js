@@ -604,7 +604,7 @@
 
     if (wide) {
       // two panes: the list stays beside whatever opens on the main side
-      if (name === 'thread' || name === 'account' || name === 'detail' || name === 'groupnew' || name === 'groupinfo') {
+      if (name === 'thread' || name === 'account' || name === 'detail' || name === 'groupnew' || name === 'groupinfo' || name === 'sounds') {
         visible[name] = true;
         visible.chats = true;
       } else {

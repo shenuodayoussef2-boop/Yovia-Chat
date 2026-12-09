@@ -625,7 +625,7 @@ button.row:first-child { border-top: 0; }
     min-height: 0;
     border-inline-end: 1px solid var(--hair);
   }
-  #view-thread, #view-account, #view-detail { grid-area: main; min-height: 0; }
+  #view-thread, #view-account, #view-detail, #view-sounds, #view-groupnew, #view-groupinfo { grid-area: main; min-height: 0; }
   .desk-splash { grid-area: main; }
   .tabbar { grid-area: tabs; }
 
@@ -1349,3 +1349,6 @@ body #status-views-sheet { z-index: 55; }
   .call-btn { width: 52px; height: 52px; }
   .call-btn svg { width: 22px; height: 22px; }
 }
+
+/* Arrows are drawn for the Arabic reading order; in English they point the other way. */
+html[dir="ltr"] svg.chev { transform: scaleX(-1); }

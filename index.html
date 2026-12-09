@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/yovia.css?v=64">
+<link rel="stylesheet" href="assets/css/yovia.css?v=65">
 </head>
 <body>
 
@@ -80,7 +80,7 @@
     <section class="view" id="view-thread" hidden>
       <header class="threadbar">
         <button class="icon-btn" type="button" data-back aria-label="رجوع">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg>
+          <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg>
         </button>
         <div class="thread-id">
           <span class="avatar avatar-xs" id="thread-avatar"></span>
@@ -193,7 +193,7 @@
     <section class="view" id="view-account" hidden>
       <header class="sheet-head">
         <button class="icon-btn" type="button" data-back aria-label="رجوع">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg>
+          <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg>
         </button>
         <span class="sheet-title">الإعدادات</span>
         <button class="icon-btn" type="button" aria-label="رمز QR" data-toast="رمز QR لسه مش متوصل">
@@ -221,12 +221,12 @@
             <a class="row" href="#/detail/account">
               <span class="row-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M12 3 5 6v5.5c0 4.2 2.9 7.6 7 9 4.1-1.4 7-4.8 7-9V6l-7-3Z"/></svg></span>
               <span class="row-txt"><span class="row-title">الحساب</span></span>
-              <span class="row-end"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg></span>
+              <span class="row-end"><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg></span>
             </a>
             <a class="row" href="#/sounds" id="sounds-row">
               <span class="row-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9H4Z"/><path d="M17 8.5a5 5 0 0 1 0 7"/></svg></span>
               <span class="row-txt"><span class="row-title">الأصوات والاهتزاز</span><span class="row-sub">نغمة المكالمة ونغمة الرسايل</span></span>
-              <span class="row-end"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg></span>
+              <span class="row-end"><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg></span>
             </a>
             <div class="row row-lang" id="lang-row">
               <span class="row-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.4 3.8 5.4 3.8 9S14.5 18.6 12 21c-2.5-2.4-3.8-5.4-3.8-9S9.5 5.4 12 3Z"/></svg></span>
@@ -236,27 +236,27 @@
             <a class="row" href="#/detail/privacy">
               <span class="row-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><rect x="4.5" y="10" width="15" height="10" rx="2.5"/><path d="M8 10V7.5a4 4 0 0 1 8 0V10"/></svg></span>
               <span class="row-txt"><span class="row-title">الخصوصية</span></span>
-              <span class="row-end"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg></span>
+              <span class="row-end"><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg></span>
             </a>
             <a class="row" href="#/detail/notifications">
               <span class="row-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M6 9.5a6 6 0 0 1 12 0c0 4 1.5 5.5 1.5 5.5h-15S6 13.5 6 9.5Z"/><path d="M10 18.5a2 2 0 0 0 4 0"/></svg></span>
               <span class="row-txt"><span class="row-title">الإشعارات</span></span>
-              <span class="row-end"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg></span>
+              <span class="row-end"><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg></span>
             </a>
             <a class="row" href="#/detail/storage">
               <span class="row-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><ellipse cx="12" cy="6" rx="7" ry="2.6"/><path d="M5 6v6c0 1.4 3.1 2.6 7 2.6s7-1.2 7-2.6V6" stroke-linecap="round"/><path d="M5 12v6c0 1.4 3.1 2.6 7 2.6s7-1.2 7-2.6v-6" stroke-linecap="round"/></svg></span>
               <span class="row-txt"><span class="row-title">التخزين والبيانات</span></span>
-              <span class="row-end"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg></span>
+              <span class="row-end"><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg></span>
             </a>
             <a class="row" href="#/trash">
               <span class="row-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 7h15"/><path d="M9.5 7V5.2h5V7"/><path d="M6.5 7l.9 12.2h9.2L17.5 7"/><path d="M10.5 10.5v6M13.5 10.5v6"/></svg></span>
               <span class="row-txt"><span class="row-title">سلة المحذوفات</span><span class="row-sub">كل حاجة اتحذفت بترجع 30 يوم</span></span>
-              <span class="row-end"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg></span>
+              <span class="row-end"><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg></span>
             </a>
             <a class="row" href="#/detail/devices">
               <span class="row-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><rect x="3.5" y="5" width="12" height="9" rx="1.8"/><rect x="15.5" y="9" width="5" height="10" rx="1.6"/></svg></span>
               <span class="row-txt"><span class="row-title">الأجهزة المرتبطة</span></span>
-              <span class="row-end"><span class="count">1</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg></span>
+              <span class="row-end"><span class="count">1</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg></span>
             </a>
           </div>
         </div>
@@ -270,12 +270,12 @@
                 <span class="row-title">يوفيا AI</span>
                 <span class="row-sub">الحساب الرسمي</span>
               </span>
-              <span class="row-end"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg></span>
+              <span class="row-end"><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg></span>
             </a>
             <a class="row" href="#/detail/plan">
               <span class="row-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M12 3.5 14.2 9l5.8.4-4.4 3.7 1.4 5.6L12 15.6 6.9 18.7l1.4-5.6L4 9.4 9.8 9 12 3.5Z"/></svg></span>
               <span class="row-txt"><span class="row-title">الخطة والجواهر</span></span>
-              <span class="row-end"><span class="pill">FREE</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg></span>
+              <span class="row-end"><span class="pill">FREE</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg></span>
             </a>
           </div>
         </div>
@@ -286,7 +286,7 @@
             <a class="row" href="#/detail/help">
               <span class="row-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.4 2.3c-.7.3-1 .9-1 1.6v.3" stroke-linecap="round"/><circle cx="12" cy="17" r="1" fill="currentColor" stroke="none"/></svg></span>
               <span class="row-txt"><span class="row-title">المساعدة والدعم</span></span>
-              <span class="row-end"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg></span>
+              <span class="row-end"><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg></span>
             </a>
             <button class="row danger" type="button" id="account-delete">
               <span class="row-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6 6 18"/></svg></span>
@@ -304,7 +304,7 @@
     <section class="view" id="view-sounds" hidden>
       <header class="sheet-head">
         <button class="icon-btn" type="button" data-back aria-label="رجوع">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg>
+          <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg>
         </button>
         <span class="sheet-title">الأصوات والاهتزاز</span>
       </header>
@@ -314,7 +314,7 @@
     <section class="view" id="view-trash" hidden>
       <header class="sheet-head">
         <button class="icon-btn" type="button" data-back aria-label="رجوع">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg>
+          <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg>
         </button>
         <span class="sheet-title">سلة المحذوفات</span>
       </header>
@@ -328,7 +328,7 @@
     <section class="view" id="view-detail" hidden>
       <header class="sheet-head">
         <button class="icon-btn" type="button" data-back aria-label="رجوع">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg>
+          <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg>
         </button>
         <span class="sheet-title" id="detail-title">تفاصيل</span>
         <span class="sheet-spacer"></span>
@@ -340,7 +340,7 @@
     <section class="view" id="view-groupnew" hidden>
       <header class="sheet-head">
         <button class="icon-btn" type="button" data-back aria-label="رجوع">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg>
+          <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg>
         </button>
         <span class="sheet-title">جروب جديد</span>
         <span class="sheet-spacer"></span>
@@ -373,7 +373,7 @@
     <section class="view" id="view-groupinfo" hidden>
       <header class="sheet-head">
         <button class="icon-btn" type="button" data-back aria-label="رجوع">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg>
+          <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg>
         </button>
         <span class="sheet-title" id="groupinfo-title">الجروب</span>
         <span class="sheet-spacer"></span>
@@ -423,7 +423,7 @@
                 <span class="row-title">جروب جديد</span>
                 <span class="row-sub">اسم الجروب والأعضاء</span>
               </span>
-              <span class="row-end"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg></span>
+              <span class="row-end"><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg></span>
             </button>
             <button class="row" type="button" id="chat-yovia">
               <span class="row-ico row-ico-gold"><img src="assets/img/logo.svg" alt=""></span>
@@ -431,7 +431,7 @@
                 <span class="row-title">يوفيا</span>
                 <span class="row-sub">مساعدك الذكي</span>
               </span>
-              <span class="row-end"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg></span>
+              <span class="row-end"><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg></span>
             </button>
           </div>
           <div class="field">
@@ -844,11 +844,11 @@
 </div>
 
 <script>window.YOVIA_API_URL = window.location.origin;</script>
-<script src="assets/js/push.js?v=64"></script>
-<script src="assets/js/qrcode.js?v=64"></script>
-    <script src="assets/js/i18n.js?v=64"></script>
-    <script src="assets/js/sounds.js?v=64"></script>
-    <script src="assets/js/api.js?v=64"></script>
-<script src="assets/js/app.js?v=64"></script>
+<script src="assets/js/push.js?v=65"></script>
+<script src="assets/js/qrcode.js?v=65"></script>
+    <script src="assets/js/i18n.js?v=65"></script>
+    <script src="assets/js/sounds.js?v=65"></script>
+    <script src="assets/js/api.js?v=65"></script>
+<script src="assets/js/app.js?v=65"></script>
 </body>
 </html>
