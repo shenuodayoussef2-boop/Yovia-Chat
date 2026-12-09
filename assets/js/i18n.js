@@ -657,9 +657,10 @@
   function watch() {
     if (typeof MutationObserver !== 'function') return;
     var observer = new MutationObserver(function (records) {
-      if (busy || lang !== 'en') return;
-      busy = true;
-      try {
+      if (lang !== 'en') return;
+      // apply() sets its own guard, so the observer must not hold it: it would
+      // make the very translation it is asking for a no-op.
+      {
         records.forEach(function (r) {
           if (r.type === 'childList') {
             Array.prototype.forEach.call(r.addedNodes, function (n) { apply(n); });
@@ -669,7 +670,7 @@
             apply(r.target);
           }
         });
-      } finally { busy = false; }
+      }
     });
     observer.observe(document.body, {
       childList: true, subtree: true, characterData: true,
