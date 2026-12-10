@@ -5,6 +5,9 @@ declare(strict_types=1);
 final class ErrorText
 {
     private const EN = [
+        'اللينك ده مش شغال' => 'This invite link does not work',
+        'مش هتقدر تدخل الجروب ده' => 'You cannot join this group',
+        'تقدر تخرج من الجروبات بس' => 'You can only leave groups',
         'ناقص: ' => 'missing: ',
         'طويل أوي: ' => 'too long: ',
         'حصلت مشكلة في قاعدة البيانات، جرب تاني' => 'The database had a problem, try again',

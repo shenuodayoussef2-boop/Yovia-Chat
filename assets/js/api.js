@@ -104,6 +104,11 @@
     chat: function (id) { return request('GET', '/api/chats/' + id); },
     openDirect: function (userId) { return request('POST', '/api/chats/direct', { user_id: userId }); },
     createGroup: function (body) { return request('POST', '/api/chats/group', body); },
+    invite: function (id) { return request('GET', '/api/chats/' + id + '/invite'); },
+    resetInvite: function (id) { return request('POST', '/api/chats/' + id + '/invite/reset'); },
+    leaveChat: function (id) { return request('POST', '/api/chats/' + id + '/leave'); },
+    invitePreview: function (code) { return request('GET', '/api/invites/' + code); },
+    joinInvite: function (code) { return request('POST', '/api/invites/' + code + '/join'); },
     markRead: function (id) { return request('POST', '/api/chats/' + id + '/read'); },
   rtcConfig: function () { return request('GET', '/api/rtc-config'); },
     deleteMessage: function (id, messageId, scope) {

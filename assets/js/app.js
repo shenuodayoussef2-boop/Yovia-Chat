@@ -157,7 +157,22 @@
   }
 
   function lastMessage(conv) {
-    return conv.messages.length ? conv.messages[conv.messages.length - 1] : null;
+    for (var i = conv.messages.length - 1; i >= 0; i--) {
+      if (!conv.messages[i].event) return conv.messages[i];
+    }
+    return null;
+  }
+
+  function L(ar, en) { return (window.YC_I18N && YC_I18N.lang === 'en') ? en : ar; }
+
+  function eventText(ev) {
+    var name = ev.name || L('عضو', 'A member');
+    if (ev.type === 'member_joined') {
+      return ev.via === 'invite_link'
+        ? L(name + ' دخل عن طريق لينك الدعوة', name + ' joined via the invite link')
+        : L(name + ' انضم للجروب', name + ' joined the group');
+    }
+    return L(name + ' خرج من الجروب', name + ' left the group');
   }
 
   function preview(conv) {
@@ -424,6 +439,15 @@
         day.textContent = label;
         threadEl.appendChild(day);
         lastDay = label;
+      }
+      if (m.event) {
+        var note = document.createElement('span');
+        note.className = 'day sys-notice';
+        note.setAttribute('data-msg-id', m.id);
+        note.setAttribute('data-event', m.event.type);
+        note.textContent = eventText(m.event) + ' · ' + timeOf(m.ts);
+        threadEl.appendChild(note);
+        return;
       }
       var bubble = document.createElement('div');
       bubble.className = 'bubble ' + (m.dir === 'out' ? 'out' : 'in');
@@ -724,6 +748,18 @@
         return;
       }
       showAuth();
+      return;
+    }
+
+    if ((match = hash.match(/^#\/join\/([0-9a-f]{24})$/))) {
+      if (!(state.session && server.on)) {
+        try { sessionStorage.setItem('yovia-pending-join', match[1]); } catch (err) {}
+        showAuth();
+        return;
+      }
+      currentId = null;
+      show('groupinfo');
+      renderJoin(match[1]);
       return;
     }
 
@@ -2729,6 +2765,9 @@
       startServerPoll();
       startCallPolling();
       if (window.YoviaPush) window.YoviaPush.enable({ token: YoviaApi.token(), base: YoviaApi.base(), quiet: true });
+      var pend = '';
+      try { pend = sessionStorage.getItem('yovia-pending-join') || ''; sessionStorage.removeItem('yovia-pending-join'); } catch (err) {}
+      if (pend) { try { history.replaceState(null, '', location.pathname + location.search + '#/join/' + pend); } catch (err) {} }
       route();
       toast('أهلاً بيك');
     });
@@ -3046,25 +3085,121 @@
     var body = document.getElementById('groupinfo-body');
     var title = document.getElementById('groupinfo-title');
     if (!conv || !conv.isGroup) {
-      title.textContent = 'الجروب';
-      body.innerHTML = '<div class="detail-note detail-note-top">الجروب مش موجود.</div>';
+      title.textContent = L('الجروب', 'Group');
+      body.innerHTML = '<div class="detail-note detail-note-top">' + L('الجروب مش موجود.', 'This group does not exist.') + '</div>';
       return;
     }
     title.textContent = conv.name;
-    var members = conv.members || [];
-    body.innerHTML =
+    var head =
       '<div class="group-head">' +
         (conv.photo
-          ? '<span class="avatar avatar-lg avatar-photo"><img src="' + conv.photo + '" alt=""></span>'
+          ? '<span class="avatar avatar-lg avatar-photo"><img src="' + esc(conv.photo) + '" alt=""></span>'
           : '<span class="avatar avatar-lg avatar-group">' + GROUP_SVG + '</span>') +
         '<div class="group-head-name">' + esc(conv.name) + '</div>' +
-        '<div class="group-head-sub">جروب · ' + members.length + ' أعضاء</div>' +
-      '</div>' +
-      '<div class="list-section"><div class="section-label">الأعضاء</div><div class="rows">' +
-        rowHtml(meName() + ' (أنت)', 'المنشئ') +
-        members.map(function (m) { return rowHtml(esc(m), 'عضو'); }).join('') +
-      '</div></div>' +
-      '<div class="detail-note">مفيش سيرفر لسه، فالأعضاء دول أسماء محفوظة على الجهاز، والرسايل مش بتوصلهم.</div>';
+        '<div class="group-head-sub" id="gi-sub"></div>' +
+      '</div>';
+    if (!(server.on && conv.server)) {
+      body.innerHTML = head + '<div class="detail-note">' + L('مفيش سيرفر لسه.', 'Not connected yet.') + '</div>';
+      return;
+    }
+    body.innerHTML = head + '<div class="detail-note" id="gi-load">' + L('بحمّل...', 'Loading...') + '</div>';
+    YoviaApi.chat(id).then(function (res) {
+      if (location.hash !== '#/group/' + id) return;
+      var members = (res && res.members) || [];
+      var isAdmin = !!(res && res.is_admin);
+      document.getElementById('gi-sub').textContent = L('جروب · ' + members.length + ' أعضاء', 'Group · ' + members.length + ' members');
+      var html = head.replace('id="gi-sub"></div>', 'id="gi-sub">' + L('جروب · ' + members.length + ' أعضاء', 'Group · ' + members.length + ' members') + '</div>');
+      if (isAdmin) {
+        html += '<div class="list-section"><div class="section-label">' + L('لينك الدعوة', 'Invite link') + '</div>' +
+          '<div class="invite-box" id="gi-invite"><div class="invite-url" id="gi-url">...</div>' +
+          '<div class="invite-actions">' +
+            '<button class="btn btn-sm" type="button" id="gi-copy">' + L('انسخ اللينك', 'Copy link') + '</button>' +
+            (navigator.share ? '<button class="btn btn-sm" type="button" id="gi-share">' + L('شارك', 'Share') + '</button>' : '') +
+            '<button class="btn btn-sm btn-ghost" type="button" id="gi-reset">' + L('لينك جديد', 'Reset link') + '</button>' +
+          '</div>' +
+          '<div class="invite-note">' + L('أي حد معاه اللينك يقدر يدخل الجروب. لو عملت لينك جديد، القديم بيقف.', 'Anyone with the link can join this group. Resetting the link stops the old one.') + '</div></div></div>';
+      }
+      html += '<div class="list-section"><div class="section-label">' + L('الأعضاء', 'Members') + '</div><div class="rows">' +
+        members.map(function (m) {
+          var me = server.user && m.user_id === server.user.id;
+          return rowHtml(esc(m.display_name || L('عضو', 'Member')) + (me ? ' ' + L('(أنت)', '(you)') : ''),
+            m.role === 'admin' ? L('مشرف', 'Admin') : L('عضو', 'Member'));
+        }).join('') + '</div></div>' +
+        '<div class="list-section"><button class="btn btn-block btn-danger" type="button" id="gi-leave">' + L('اخرج من الجروب', 'Leave group') + '</button></div>';
+      body.innerHTML = html;
+
+      document.getElementById('gi-leave').addEventListener('click', function () {
+        if (!window.confirm(L('تخرج من الجروب ده؟', 'Leave this group?'))) return;
+        YoviaApi.leaveChat(id).then(function () {
+          state.conversations = state.conversations.filter(function (c) { return c.id !== id; });
+          save();
+          window.location.hash = '#/chats';
+          toast(L('خرجت من الجروب', 'You left the group'));
+          hydrate().catch(function () {});
+        }).catch(function (e) { toast(e.message || L('مش قادر أخرج دلوقتي', 'Could not leave right now')); });
+      });
+      if (!isAdmin) return;
+      var urlEl = document.getElementById('gi-url');
+      var link = '';
+      function setLink(res) { link = res.url; urlEl.textContent = link; }
+      YoviaApi.invite(id).then(setLink).catch(function (e) { urlEl.textContent = e.message || ''; });
+      document.getElementById('gi-copy').addEventListener('click', function () {
+        if (!link) return;
+        var done = function () { toast(L('اتنسخ اللينك', 'Link copied')); };
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(link).then(done, function () { toast(link); });
+        else toast(link);
+      });
+      var shareBtn = document.getElementById('gi-share');
+      if (shareBtn) shareBtn.addEventListener('click', function () {
+        if (link) navigator.share({ title: conv.name, url: link }).catch(function () {});
+      });
+      document.getElementById('gi-reset').addEventListener('click', function () {
+        if (!window.confirm(L('اللينك القديم هيقف. نكمل؟', 'The old link will stop working. Continue?'))) return;
+        YoviaApi.resetInvite(id).then(function (res) { setLink(res); toast(L('اتعمل لينك جديد', 'New link created')); })
+          .catch(function (e) { toast(e.message || ''); });
+      });
+    }).catch(function (e) {
+      var n = document.getElementById('gi-load');
+      if (n) n.textContent = e.message || '';
+    });
+  }
+
+  function renderJoin(code) {
+    var body = document.getElementById('groupinfo-body');
+    document.getElementById('groupinfo-title').textContent = L('دعوة جروب', 'Group invite');
+    body.innerHTML = '<div class="detail-note detail-note-top">' + L('بحمّل...', 'Loading...') + '</div>';
+    YoviaApi.invitePreview(code).then(function (p) {
+      if (p.already_member && p.conversation_id) {
+        history.replaceState(null, '', location.pathname + location.search + '#/chat/' + p.conversation_id);
+        route();
+        return;
+      }
+      body.innerHTML =
+        '<div class="group-head">' +
+          (p.photo_url ? '<span class="avatar avatar-lg avatar-photo"><img src="' + esc(p.photo_url) + '" alt=""></span>'
+            : '<span class="avatar avatar-lg avatar-group">' + GROUP_SVG + '</span>') +
+          '<div class="group-head-name">' + esc(p.title || '') + '</div>' +
+          '<div class="group-head-sub">' + L('جروب · ' + p.member_count + ' أعضاء', 'Group · ' + p.member_count + ' members') + '</div>' +
+        '</div>' +
+        '<div class="list-section"><button class="btn btn-block" type="button" id="join-go">' + L('ادخل الجروب', 'Join group') + '</button></div>' +
+        '<div class="detail-note" id="join-err" hidden></div>';
+      document.getElementById('join-go').addEventListener('click', function () {
+        this.disabled = true;
+        YoviaApi.joinInvite(code).then(function (res) {
+          return hydrate().then(function () {
+            history.replaceState(null, '', location.pathname + location.search + '#/chat/' + res.conversation_id);
+            route();
+            toast(L('دخلت الجروب', 'You joined the group'));
+          });
+        }).catch(function (e) {
+          var n = document.getElementById('join-err');
+          n.textContent = e.message || ''; n.hidden = false;
+          var b = document.getElementById('join-go'); if (b) b.disabled = false;
+        });
+      });
+    }).catch(function (e) {
+      body.innerHTML = '<div class="detail-note detail-note-top" id="join-err">' + esc(e.message || L('اللينك ده مش شغال', 'This invite link does not work')) + '</div>';
+    });
   }
 
   document.getElementById('new-group').addEventListener('click', function () {
@@ -3865,6 +4000,7 @@
     var mine = server.user ? server.user.id : null;
     return {
           id: m.id,
+          event: m.kind === 'event' && m.event ? { type: m.event.type, via: m.event.via || null, name: m.event.actor_name || '', actorId: m.event.actor_id } : null,
           text: m.body || '',
           dir: m.sender_id === mine ? 'out' : 'in',
           ts: Date.parse(m.created_at) || Date.now(),
@@ -4028,12 +4164,13 @@
       var wasLoaded = !!conv.loaded;
       (conv.messages || []).forEach(function (m) { known[m.id] = 1; });
       conv.messages = ((res && res.messages) || []).map(mapServerMessage);
-      var arrived = conv.messages.filter(function (m) { return m.dir === 'in' && !known[m.id]; });
+      var arrived = conv.messages.filter(function (m) { return m.dir === 'in' && !m.event && !known[m.id]; });
       conv.messages.forEach(function (m) { known[m.id] = 1; });
       if (wasLoaded && arrived.length && window.YoviaSounds && !document.hidden) YoviaSounds.ping();
       conv.peer = (res && res.peer) || null;
       conv.loaded = true;
-      if (conv.messages.length) conv.updatedAt = conv.messages[conv.messages.length - 1].ts;
+      var lastReal = lastMessage(conv);
+      if (lastReal) conv.updatedAt = lastReal.ts;
       save();
       if (currentId === conv.id) {
         renderThread(conv);

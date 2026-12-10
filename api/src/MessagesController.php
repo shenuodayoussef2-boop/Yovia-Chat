@@ -19,7 +19,7 @@ final class MessagesController
             $ack->execute([':conv' => $conversationId, ':me' => $me['id']]);
 
             $sql = "select m.id, m.conversation_id, m.sender_id, m.body, m.image_path, m.sticker, m.created_at,
-                           m.deleted_at, m.reply_to_id, m.file_path, m.file_name, m.file_mime, m.file_size,
+                           m.deleted_at, m.event as event_type, m.event_via, m.reply_to_id, m.file_path, m.file_name, m.file_mime, m.file_size,
                            p.display_name as sender_name, p.is_assistant,
                            r.body as reply_body, r.image_path as reply_image_path,
                            r.deleted_at as reply_deleted_at, rp.display_name as reply_sender
@@ -55,6 +55,15 @@ final class MessagesController
             $deleted = $message['deleted_at'] !== null;
 
             $message['deleted'] = $deleted;
+            $message['kind'] = $message['event_type'] !== null ? 'event' : 'message';
+            $message['event'] = $message['event_type'] === null ? null : [
+                'type' => $message['event_type'],
+                'via' => $message['event_via'],
+                'actor_id' => $message['sender_id'],
+                'actor_name' => $message['sender_name'],
+                'at' => $message['created_at'],
+            ];
+            unset($message['event_type'], $message['event_via']);
             if ($deleted) {
                 // Delete-for-everyone must not leak the words, the picture or the file.
                 $message['body'] = '';
@@ -483,7 +492,7 @@ final class MessagesController
 
         $stored = Db::asOwner(function (PDO $pdo) use ($conversationId, $messageId, $me): ?array {
             $st = $pdo->prepare('select image_path, file_path from messages
-                                 where id = :msg and conversation_id = :conv and sender_id = :me and deleted_at is null');
+                                 where id = :msg and conversation_id = :conv and sender_id = :me and deleted_at is null and event is null');
             $st->execute([':msg' => $messageId, ':conv' => $conversationId, ':me' => $me['id']]);
             $row = $st->fetch();
             if ($row === false) {

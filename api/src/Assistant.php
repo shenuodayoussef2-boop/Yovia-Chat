@@ -4,10 +4,11 @@ declare(strict_types=1);
 /**
  * Yovia, the assistant contact.
  *
- * The replies here are canned placeholders so the direct chat with Yovia works
- * end to end today. They are written with the owner connection because the RLS
- * policies stop any browser client from posting as Yovia. Swap reply() for a
- * real model call later; nothing else in the app has to change.
+ * Replies come from a real model: Gemini first (GEMINI_API_KEY), then Groq
+ * (GROQ_API_KEY) if that key is set. Messages are written with the owner
+ * connection because the RLS policies stop any browser client from posting as
+ * Yovia. When no model answers, the reply is a clear error line, never a
+ * placeholder that pretends the assistant is in trial mode.
  */
 final class Assistant
 {
@@ -27,8 +28,11 @@ final class Assistant
         return $st->fetchColumn() !== false;
     }
 
-    /** Small, fast Groq model. Short answers keep one reply cheap on the free tier. */
-    private const MODEL = 'llama-3.1-8b-instant';
+    /** الموديل الأساسي جيميني، وجروك خط تاني لو مفتاحه موجود. */
+    private const GEMINI_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.5-flash'];
+    private const GEMINI_URL = 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions';
+    private const GROQ_MODEL = 'llama-3.1-8b-instant';
+    private const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions';
     private const MAX_TOKENS = 400;
 
     private const SYSTEM = 'إنت يوفيا، المساعد جوه تطبيق يوفيا شات للمحادثات. '
@@ -38,21 +42,41 @@ final class Assistant
         . 'لو مش متأكد من حاجة قول إنك مش متأكد، ومتخترعش معلومة. '
         . 'متقولش إنك موديل ولا تذكر شركة تانية.';
 
-    /** Ask the model first; fall back to the built-in answers if it is not set up. */
+    /** اسأل الموديل؛ لو مفيش رد رجّع رسالة خطأ واضحة للمستخدم. */
     public static function reply(string $text): string
     {
-        $answer = self::askModel($text);
-        return $answer ?? self::cannedReply($text);
+        return self::askModel($text) ?? self::errorReply();
     }
 
+    /** جيميني الأول، وبعده جروك لو مفتاحه موجود. بيرجع null لو الاتنين فشلوا. */
     private static function askModel(string $text): ?string
     {
-        $key = Config::get('GROQ_API_KEY');
-        if ($key === null) {
-            return null;
+        $gemini = Config::get('GEMINI_API_KEY');
+        if ($gemini !== null) {
+            $models = self::GEMINI_MODELS;
+            $envModel = Config::get('GEMINI_MODEL');
+            if ($envModel !== null) {
+                array_unshift($models, $envModel);
+            }
+            foreach (array_unique($models) as $model) {
+                $answer = self::callModel($gemini, self::GEMINI_URL, $model, $text);
+                if ($answer !== null) {
+                    return $answer;
+                }
+            }
         }
+        $groq = Config::get('GROQ_API_KEY');
+        if ($groq !== null) {
+            return self::callModel($groq, self::GROQ_URL, self::GROQ_MODEL, $text);
+        }
+        return null;
+    }
+
+    /** نداء واحد بواجهة OpenAI المتوافقة (جيميني وجروك الاتنين بيدعموها). */
+    private static function callModel(string $key, string $url, string $model, string $text): ?string
+    {
         $payload = json_encode([
-            'model' => self::MODEL,
+            'model' => $model,
             'messages' => [
                 ['role' => 'system', 'content' => self::SYSTEM],
                 ['role' => 'user', 'content' => mb_substr($text, 0, 1500)],
@@ -63,7 +87,7 @@ final class Assistant
         if ($payload === false) {
             return null;
         }
-        $ch = curl_init('https://api.groq.com/openai/v1/chat/completions');
+        $ch = curl_init($url);
         curl_setopt_array($ch, [
             CURLOPT_POST => true,
             CURLOPT_POSTFIELDS => $payload,
@@ -73,40 +97,34 @@ final class Assistant
             ],
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_CONNECTTIMEOUT => 4,
-            CURLOPT_TIMEOUT => 9,
+            CURLOPT_TIMEOUT => 15,
         ]);
         $raw = curl_exec($ch);
         $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
         curl_close($ch);
         if (!is_string($raw) || $code !== 200) {
-            error_log('yovia: model reply failed, http ' . $code);
+            error_log('yovia: model reply failed, http ' . $code . ' model=' . $model);
             return null;
         }
         $data = json_decode($raw, true);
         $answer = trim((string) ($data['choices'][0]['message']['content'] ?? ''));
         if ($answer === '') {
+            error_log('yovia: model reply empty, model=' . $model);
             return null;
         }
         return mb_substr($answer, 0, 1200);
     }
 
-    private static function cannedReply(string $text): string
+    /** الموديل مش راد: بنقول للمستخدم كده صريح بدل الردود التجريبية. */
+    private static function errorReply(): string
     {
-        $t = mb_strtolower(trim($text));
-        $rules = [
-            ['/(سلام|اهلا|أهلا|هاي|هلا|صباح|مساء)/u', 'أهلاً بيك 👋 أنا يوفيا. اسألني عن أي حاجة في التطبيق أو قولي عايز تعمل إيه.'],
-            ['/(مين انت|مين أنت|انت مين|اسمك)/u', 'أنا يوفيا، المساعد بتاعك في يوفيا شات. بتابع محادثاتك وأفكرك باللي محتاج تفتكره.'],
-            ['/(ازيك|إزيك|عامل ايه|أخبارك|اخبارك)/u', 'تمام والحمد لله. إنت عامل إيه؟ محتاج حاجة؟'],
-            ['/(شكرا|شكراً|تسلم|متشكر)/u', 'العفو 🙏'],
-            ['/(مكالمات|مكالمة|كول)/u', 'المكالمات لسه مش متوصلة بخط صوتي حقيقي، السجل بس هو اللي شغال دلوقتي.'],
-            ['/(جروب|مجموعة)/u', 'تعمل جروب من زر + في قايمة المحادثات، وتقدر تضيف أعضاء وتغيّر اسم الجروب وصورته.'],
-        ];
-        foreach ($rules as [$pattern, $answer]) {
-            if (preg_match($pattern, $t) === 1) {
-                return $answer;
-            }
-        }
-        return 'وصلتني رسالتك. الردود دي تجريبية دلوقتي، ولما نوصّل الموديل هبقى أرد عليك بجد.';
+        return 'معلش، مش قادر أوصل للموديل دلوقتي. جرّب تبعت تاني بعد شوية 🙏';
+    }
+
+    /** وصلنا حد الردود المسموح في الوقت الحالي. */
+    private static function limitReply(): string
+    {
+        return 'وصلتني رسالتك، بس أنا مشغول شوية دلوقتي. جرّب تبعت تاني بعد دقيقة 🙏';
     }
 
     /* Chat's own ceiling on model replies. Counted from the replies already
@@ -148,7 +166,7 @@ final class Assistant
         }
         // Spend the model only inside a tight budget: Chat must never be able to
         // drain the quota that keeps Yovia AI answering.
-        $body = self::withinBudget($pdo, $conversationId) ? self::reply($text) : self::cannedReply($text);
+        $body = self::withinBudget($pdo, $conversationId) ? self::reply($text) : self::limitReply();
         $st = $pdo->prepare(
             'insert into messages (conversation_id, sender_id, body) values (:conv, :sender, :body)
              returning id, conversation_id, sender_id, body, image_path, created_at'

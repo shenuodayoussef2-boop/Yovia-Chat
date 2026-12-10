@@ -131,6 +131,7 @@ final class ChatsController
                           where m.conversation_id = c.id
                             and m.created_at > me.last_read_at
                             and m.sender_id <> :me_unread
+                            and m.event is null
                             and (me.cleared_at is null or m.created_at > me.cleared_at)) as unread
                  from conversations c
                  join members me on me.conversation_id = c.id and me.user_id = :me
@@ -143,6 +144,7 @@ final class ChatsController
                  left join lateral (
                    select m.body, m.image_path, m.created_at, m.sender_id
                    from messages m where m.conversation_id = c.id
+                     and m.event is null
                      and (me.cleared_at is null or m.created_at > me.cleared_at)
                    order by m.created_at desc limit 1
                  ) last_msg on true
@@ -308,6 +310,9 @@ final class ChatsController
                  on conflict (conversation_id, user_id) do nothing"
             );
             $st->execute([':conv' => $conversationId, ':user' => $userId]);
+            if ($st->rowCount() > 0) {
+                self::memberEvent($pdo, $conversationId, $userId, 'member_joined', null);
+            }
         });
 
         Http::json(['ok' => true], 201);
@@ -321,6 +326,181 @@ final class ChatsController
             $st->execute([':conv' => $conversationId, ':user' => $userId]);
             if ($st->rowCount() === 0) {
                 Http::error(404, 'not_found', 'العضو ده مش في المحادثة');
+            }
+        });
+        Http::json(['ok' => true]);
+    }
+
+    /** The notice shown in the thread when someone joins or leaves. The actor is the member it is about. */
+    public static function memberEvent(PDO $pdo, string $conversationId, string $actorId, string $event, ?string $via): void
+    {
+        $st = $pdo->prepare(
+            "insert into messages (conversation_id, sender_id, body, event, event_via)
+             values (:conv, :actor, '', :event, :via)"
+        );
+        $st->execute([':conv' => $conversationId, ':actor' => $actorId, ':event' => $event, ':via' => $via]);
+    }
+
+    private static function newCode(): string
+    {
+        return bin2hex(random_bytes(12));
+    }
+
+    private static function inviteUrl(string $code): string
+    {
+        $base = rtrim((string) Config::get('APP_URL', 'https://yoviachat.vercel.app'), '/');
+        return $base . '/#/join/' . $code;
+    }
+
+    /** GET /api/chats/{id}/invite : admins only. Creates the code on first use. */
+    public static function invite(string $conversationId): never
+    {
+        $me = Auth::user();
+        $code = Db::asUser($me['id'], function (PDO $pdo) use ($conversationId): string {
+            Guard::admin($pdo, $conversationId);
+            $st = $pdo->prepare("select invite_code from conversations where id = :id and kind = 'group'");
+            $st->execute([':id' => $conversationId]);
+            $row = $st->fetch();
+            if ($row === false) {
+                Http::error(404, 'not_found', 'المحادثة دي مش موجودة عندك');
+            }
+            if ($row['invite_code'] !== null && $row['invite_code'] !== '') {
+                return (string) $row['invite_code'];
+            }
+            $code = self::newCode();
+            $up = $pdo->prepare('update conversations set invite_code = :c where id = :id');
+            $up->execute([':c' => $code, ':id' => $conversationId]);
+            return $code;
+        });
+        Http::json(['code' => $code, 'url' => self::inviteUrl($code)]);
+    }
+
+    /** POST /api/chats/{id}/invite/reset : admins only. The old link stops working at once. */
+    public static function inviteReset(string $conversationId): never
+    {
+        $me = Auth::user();
+        $code = Db::asUser($me['id'], function (PDO $pdo) use ($conversationId): string {
+            Guard::admin($pdo, $conversationId);
+            $code = self::newCode();
+            $up = $pdo->prepare("update conversations set invite_code = :c where id = :id and kind = 'group'");
+            $up->execute([':c' => $code, ':id' => $conversationId]);
+            if ($up->rowCount() === 0) {
+                Http::error(404, 'not_found', 'المحادثة دي مش موجودة عندك');
+            }
+            return $code;
+        });
+        Http::json(['code' => $code, 'url' => self::inviteUrl($code)]);
+    }
+
+    private static function validCode(string $code): string
+    {
+        if (!preg_match('/^[0-9a-f]{24}$/', $code)) {
+            Http::error(404, 'invite_invalid', 'اللينك ده مش شغال');
+        }
+        return $code;
+    }
+
+    /** GET /api/invites/{code} : what the person sees before they join. */
+    public static function invitePreview(string $code): never
+    {
+        $me = Auth::user();
+        $code = self::validCode($code);
+        $data = Db::asOwner(function (PDO $pdo) use ($code, $me): ?array {
+            $st = $pdo->prepare(
+                "select c.id, c.title, c.photo_path,
+                        (select count(*) from members m where m.conversation_id = c.id) as member_count,
+                        exists (select 1 from members m where m.conversation_id = c.id and m.user_id = :me) as already_member
+                 from conversations c where c.invite_code = :code and c.kind = 'group'"
+            );
+            $st->execute([':code' => $code, ':me' => $me['id']]);
+            $row = $st->fetch();
+            return $row === false ? null : $row;
+        });
+        if ($data === null) {
+            Http::error(404, 'invite_invalid', 'اللينك ده مش شغال');
+        }
+        $already = $data['already_member'] === true || $data['already_member'] === 't';
+        Http::json([
+            'title' => $data['title'],
+            'photo_url' => Storage::signedUrl($data['photo_path']),
+            'member_count' => (int) $data['member_count'],
+            'already_member' => $already,
+            'conversation_id' => $already ? $data['id'] : null,
+        ]);
+    }
+
+    /** POST /api/invites/{code}/join */
+    public static function inviteJoin(string $code): never
+    {
+        $me = Auth::user();
+        $code = self::validCode($code);
+        $result = Db::asOwner(function (PDO $pdo) use ($code, $me): array {
+            $st = $pdo->prepare("select id from conversations where invite_code = :code and kind = 'group' for update");
+            $st->execute([':code' => $code]);
+            $conv = $st->fetchColumn();
+            if ($conv === false) {
+                Http::error(404, 'invite_invalid', 'اللينك ده مش شغال');
+            }
+            $conv = (string) $conv;
+
+            $st = $pdo->prepare('select deleted_at from members where conversation_id = :c and user_id = :u');
+            $st->execute([':c' => $conv, ':u' => $me['id']]);
+            $existing = $st->fetch();
+            if ($existing !== false) {
+                if ($existing['deleted_at'] !== null) {
+                    $pdo->prepare('update members set deleted_at = null where conversation_id = :c and user_id = :u')
+                        ->execute([':c' => $conv, ':u' => $me['id']]);
+                }
+                return ['conversation_id' => $conv, 'joined' => false, 'already_member' => true];
+            }
+
+            $st = $pdo->prepare(
+                "select 1 from members m
+                 where m.conversation_id = :c and m.role = 'admin' and public.blocked_between(m.user_id, :u)
+                 limit 1"
+            );
+            $st->execute([':c' => $conv, ':u' => $me['id']]);
+            if ($st->fetchColumn() !== false) {
+                Http::error(403, 'blocked', 'مش هتقدر تدخل الجروب ده');
+            }
+
+            $pdo->prepare("insert into members (conversation_id, user_id, role) values (:c, :u, 'member')")
+                ->execute([':c' => $conv, ':u' => $me['id']]);
+            self::memberEvent($pdo, $conv, (string) $me['id'], 'member_joined', 'invite_link');
+            return ['conversation_id' => $conv, 'joined' => true, 'already_member' => false];
+        });
+        Http::json($result);
+    }
+
+    /** POST /api/chats/{id}/leave */
+    public static function leave(string $conversationId): never
+    {
+        $me = Auth::user();
+        Db::asOwner(function (PDO $pdo) use ($conversationId, $me): void {
+            $st = $pdo->prepare(
+                "select m.role, c.kind from members m join conversations c on c.id = m.conversation_id
+                 where m.conversation_id = :c and m.user_id = :u"
+            );
+            $st->execute([':c' => $conversationId, ':u' => $me['id']]);
+            $row = $st->fetch();
+            if ($row === false) {
+                Http::error(404, 'not_found', 'المحادثة دي مش موجودة عندك');
+            }
+            if ($row['kind'] !== 'group') {
+                Http::error(422, 'not_group', 'تقدر تخرج من الجروبات بس');
+            }
+            self::memberEvent($pdo, $conversationId, (string) $me['id'], 'member_left', null);
+            $pdo->prepare('delete from members where conversation_id = :c and user_id = :u')
+                ->execute([':c' => $conversationId, ':u' => $me['id']]);
+            if ($row['role'] === 'admin') {
+                $st = $pdo->prepare("select count(*) from members where conversation_id = :c and role = 'admin'");
+                $st->execute([':c' => $conversationId]);
+                if ((int) $st->fetchColumn() === 0) {
+                    $pdo->prepare(
+                        "update members set role = 'admin' where conversation_id = :c and user_id = (
+                           select user_id from members where conversation_id = :c2 order by joined_at limit 1)"
+                    )->execute([':c' => $conversationId, ':c2' => $conversationId]);
+                }
             }
         });
         Http::json(['ok' => true]);
