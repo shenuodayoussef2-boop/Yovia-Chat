@@ -752,6 +752,13 @@
     }
 
     if ((match = hash.match(/^#\/join\/([0-9a-f]{24})$/))) {
+      if (!server.on && window.YoviaApi && YoviaApi.token() && state.session) {
+        currentId = null;
+        show('groupinfo');
+        document.getElementById('groupinfo-title').textContent = L('دعوة جروب', 'Group invite');
+        document.getElementById('groupinfo-body').innerHTML = '<div class="detail-note detail-note-top">' + L('بحمّل...', 'Loading...') + '</div>';
+        return;
+      }
       if (!(state.session && server.on)) {
         try { sessionStorage.setItem('yovia-pending-join', match[1]); } catch (err) {}
         showAuth();
@@ -3099,7 +3106,7 @@
         '<div class="group-head-sub" id="gi-sub"></div>' +
       '</div>';
     if (!(server.on && conv.server)) {
-      body.innerHTML = head + '<div class="detail-note">' + L('مفيش سيرفر لسه.', 'Not connected yet.') + '</div>';
+      body.innerHTML = head + '<div class="detail-note">' + (window.YoviaApi && YoviaApi.token() ? L('بحمّل...', 'Loading...') : L('مفيش سيرفر لسه.', 'Not connected yet.')) + '</div>';
       return;
     }
     body.innerHTML = head + '<div class="detail-note" id="gi-load">' + L('بحمّل...', 'Loading...') + '</div>';
