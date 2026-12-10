@@ -583,11 +583,15 @@ final class ChatsController
         ];
         $state = self::historyState($me['id'], $conversationId, $userId, $range);
         $checked = HistoryScope::check($token, $state['scope']);
-        if ($checked === 'expired') {
-            Http::error(409, 'preview_expired', 'المعاينة دي قديمة، اعمل معاينة تانية', ['preview' => $state['public']]);
-        }
-        if ($checked === 'changed') {
-            Http::error(409, 'scope_changed', 'اللي هيتشارك اتغير بعد المعاينة. راجع المعاينة تاني قبل ما تأكد', ['preview' => $state['public']]);
+        if ($checked === 'expired' || $checked === 'changed') {
+            // Hand back a fresh, confirmable preview of what is there now.
+            $again = $state['public'];
+            $again['scope_token'] = HistoryScope::token($state['scope']);
+            $again['expires_in'] = HistoryScope::PREVIEW_SECONDS;
+            if ($checked === 'expired') {
+                Http::error(409, 'preview_expired', 'المعاينة دي قديمة، اعمل معاينة تانية', ['preview' => $again]);
+            }
+            Http::error(409, 'scope_changed', 'اللي هيتشارك اتغير بعد المعاينة. راجع المعاينة تاني قبل ما تأكد', ['preview' => $again]);
         }
         if ($checked !== 'ok') {
             Http::error(422, 'preview_invalid', 'المعاينة دي مش صح، اعملها من جديد');
