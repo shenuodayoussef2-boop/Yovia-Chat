@@ -57,6 +57,7 @@ $routes = [
     ['POST',   '#^/api/users/([0-9a-fA-F-]{36})/block$#',           'BlocksController::block'],
     ['DELETE', '#^/api/users/([0-9a-fA-F-]{36})/block$#',           'BlocksController::unblock'],
     ['POST',   '#^/api/chats/([0-9a-fA-F-]{36})/members$#',          'ChatsController::addMember'],
+    ['POST',   '#^/api/chats/([0-9a-fA-F-]{36})/settings$#',         'ChatsController::settings'],
     ['GET',    '#^/api/chats/([0-9a-fA-F-]{36})/invite$#',           'ChatsController::invite'],
     ['POST',   '#^/api/chats/([0-9a-fA-F-]{36})/invite/reset$#',     'ChatsController::inviteReset'],
     ['POST',   '#^/api/chats/([0-9a-fA-F-]{36})/leave$#',            'ChatsController::leave'],

@@ -5,6 +5,10 @@ declare(strict_types=1);
 final class ErrorText
 {
     private const EN = [
+        'الأدمن بس هو اللي يبعت في الجروب ده' => 'Only admins can send messages in this group',
+        'لازم تأكد قبل ما تبعت الرسايل القديمة' => 'Please confirm before sharing old messages',
+        'العضو ده شايف كل الرسايل أصلاً' => 'This member already sees all messages',
+        'مفيش إعداد تغيّره' => 'No setting to change',
         'اللينك ده مش شغال' => 'This invite link does not work',
         'مش هتقدر تدخل الجروب ده' => 'You cannot join this group',
         'تقدر تخرج من الجروبات بس' => 'You can only leave groups',

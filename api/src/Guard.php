@@ -17,6 +17,21 @@ final class Guard
         if ($st->fetchColumn() !== false) {
             Http::error(403, 'blocked', 'مش هتقدر تبعت في المحادثة دي');
         }
+        self::canPost($pdo, $conversationId, $meId);
+    }
+
+    /** In an admins-only group, only admins send. Reading is never affected. */
+    public static function canPost(PDO $pdo, string $conversationId, string $meId): void
+    {
+        $st = $pdo->prepare(
+            "select 1 from conversations c
+             where c.id = :c and c.only_admins_post
+               and not exists (select 1 from members m where m.conversation_id = c.id and m.user_id = :u and m.role = 'admin')"
+        );
+        $st->execute([':c' => $conversationId, ':u' => $meId]);
+        if ($st->fetchColumn() !== false) {
+            Http::error(403, 'admins_only_post', 'الأدمن بس هو اللي يبعت في الجروب ده');
+        }
     }
 
     /** 404 unless the signed-in user is in this conversation. */

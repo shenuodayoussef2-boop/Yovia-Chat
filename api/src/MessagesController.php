@@ -27,9 +27,11 @@ final class MessagesController
                     join profiles p on p.id = m.sender_id
                     join members me on me.conversation_id = m.conversation_id and me.user_id = :me_clear
                     left join messages r on r.id = m.reply_to_id
+                                     and (me.history_from is null or r.created_at >= me.history_from)
                     left join profiles rp on rp.id = r.sender_id
                     where m.conversation_id = :conv
                       and (me.cleared_at is null or m.created_at > me.cleared_at)
+                      and (me.history_from is null or m.created_at >= me.history_from)
                       and not exists (select 1 from message_hides h
                                        where h.message_id = m.id and h.user_id = :me_hide)";
             $params = [':conv' => $conversationId, ':me_clear' => $me['id'], ':me_hide' => $me['id']];
@@ -261,6 +263,7 @@ final class MessagesController
                    and m.deleted_at is null
                    and m.body ilike :q
                    and (me.cleared_at is null or m.created_at > me.cleared_at)
+                   and (me.history_from is null or m.created_at >= me.history_from)
                    and not exists (select 1 from message_hides h
                                     where h.message_id = m.id and h.user_id = :me_hide)
                  order by m.created_at desc

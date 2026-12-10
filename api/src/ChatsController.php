@@ -132,6 +132,7 @@ final class ChatsController
                             and m.created_at > me.last_read_at
                             and m.sender_id <> :me_unread
                             and m.event is null
+                            and (me.history_from is null or m.created_at >= me.history_from)
                             and (me.cleared_at is null or m.created_at > me.cleared_at)) as unread
                  from conversations c
                  join members me on me.conversation_id = c.id and me.user_id = :me
@@ -145,6 +146,7 @@ final class ChatsController
                    select m.body, m.image_path, m.created_at, m.sender_id
                    from messages m where m.conversation_id = c.id
                      and m.event is null
+                     and (me.history_from is null or m.created_at >= me.history_from)
                      and (me.cleared_at is null or m.created_at > me.cleared_at)
                    order by m.created_at desc limit 1
                  ) last_msg on true
@@ -216,8 +218,9 @@ final class ChatsController
             Http::error(422, 'bad_members', 'اختار عضو واحد على الأقل');
         }
         $photo = isset($body['photo_path']) ? (string) $body['photo_path'] : null;
+        $adminsOnly = !empty($body['only_admins_post']) && $body['only_admins_post'] !== 'false';
 
-        $id = Db::asUser($me['id'], function (PDO $pdo) use ($title, $members, $photo): ?string {
+        $id = Db::asUser($me['id'], function (PDO $pdo) use ($title, $members, $photo, $adminsOnly): ?string {
             $st = $pdo->prepare("select public.create_group(:title, :members::uuid[], :photo) as id");
             $st->execute([
                 ':title' => $title,
@@ -225,6 +228,10 @@ final class ChatsController
                 ':photo' => $photo,
             ]);
             $id = $st->fetchColumn();
+            if ($id !== false && $adminsOnly) {
+                $up = $pdo->prepare('update conversations set only_admins_post = true where id = :id');
+                $up->execute([':id' => $id]);
+            }
             return $id === false ? null : (string) $id;
         });
 
@@ -239,7 +246,7 @@ final class ChatsController
         $me = Auth::user();
         $data = Db::asUser($me['id'], function (PDO $pdo) use ($conversationId, $me): array {
             Guard::member($pdo, $conversationId);
-            $st = $pdo->prepare('select id, kind, title, photo_path, created_by, created_at, updated_at
+            $st = $pdo->prepare('select id, kind, title, photo_path, created_by, created_at, updated_at, only_admins_post
                                  from conversations where id = :id');
             $st->execute([':id' => $conversationId]);
             $conversation = $st->fetch() ?: [];
@@ -247,7 +254,7 @@ final class ChatsController
             // No phone numbers and no other people's read positions in a group:
             // each member only ever sees their own.
             $st = $pdo->prepare(
-                'select m.user_id, m.role, m.joined_at, m.muted, m.muted_until,
+                'select m.user_id, m.role, m.joined_at, (m.history_from is not null) as history_hidden, m.muted, m.muted_until,
                         case when m.user_id = :me then m.last_read_at end as last_read_at,
                         p.display_name, p.avatar_path, p.is_assistant
                  from members m join profiles p on p.id = m.user_id
@@ -272,6 +279,10 @@ final class ChatsController
         }
         unset($member);
 
+        if (!$data['is_admin']) {
+            foreach ($data['members'] as &$hm) { unset($hm['history_hidden']); }
+            unset($hm);
+        }
         Http::json($data);
     }
 
@@ -306,7 +317,7 @@ final class ChatsController
         Db::asUser($me['id'], function (PDO $pdo) use ($conversationId, $userId): void {
             Guard::admin($pdo, $conversationId);
             $st = $pdo->prepare(
-                "insert into members (conversation_id, user_id) values (:conv, :user)
+                "insert into members (conversation_id, user_id, history_from) values (:conv, :user, now())
                  on conflict (conversation_id, user_id) do nothing"
             );
             $st->execute([':conv' => $conversationId, ':user' => $userId]);
@@ -464,7 +475,7 @@ final class ChatsController
                 Http::error(403, 'blocked', 'مش هتقدر تدخل الجروب ده');
             }
 
-            $pdo->prepare("insert into members (conversation_id, user_id, role) values (:c, :u, 'member')")
+            $pdo->prepare("insert into members (conversation_id, user_id, role, history_from) values (:c, :u, 'member', now())")
                 ->execute([':c' => $conv, ':u' => $me['id']]);
             self::memberEvent($pdo, $conv, (string) $me['id'], 'member_joined', 'invite_link');
             return ['conversation_id' => $conv, 'joined' => true, 'already_member' => false];
@@ -504,5 +515,88 @@ final class ChatsController
             }
         });
         Http::json(['ok' => true]);
+    }
+
+    /** POST /api/chats/{id}/settings : admins only. */
+    public static function settings(string $conversationId): never
+    {
+        $me = Auth::user();
+        $body = Http::body();
+        if (!array_key_exists('only_admins_post', $body)) {
+            Http::error(422, 'bad_settings', 'مفيش إعداد تغيّره');
+        }
+        $value = $body['only_admins_post'] === true || $body['only_admins_post'] === 'true' || $body['only_admins_post'] === 1;
+        Db::asUser($me['id'], function (PDO $pdo) use ($conversationId, $value): void {
+            Guard::admin($pdo, $conversationId);
+            $up = $pdo->prepare("update conversations set only_admins_post = :v where id = :id and kind = 'group'");
+            $up->bindValue(':v', $value, PDO::PARAM_BOOL);
+            $up->bindValue(':id', $conversationId);
+            $up->execute();
+            if ($up->rowCount() === 0) {
+                Http::error(404, 'not_found', 'المحادثة دي مش موجودة عندك');
+            }
+        });
+        Http::json(['ok' => true, 'only_admins_post' => $value]);
+    }
+
+    /** GET /api/chats/{id}/history/share?user_id= : what an admin would be sharing, nothing is sent. */
+    public static function historyPreview(string $conversationId): never
+    {
+        $me = Auth::user();
+        $userId = (string) Http::query('user_id', '');
+        $data = self::historyState($me['id'], $conversationId, $userId);
+        Http::json($data);
+    }
+
+    /** POST /api/chats/{id}/history/share {user_id, confirm:true} : admin gives one member the old history. */
+    public static function historyShare(string $conversationId): never
+    {
+        $me = Auth::user();
+        $body = Http::body();
+        $userId = Http::requireString($body, 'user_id', 40);
+        if (($body['confirm'] ?? false) !== true) {
+            Http::error(422, 'confirm_required', 'لازم تأكد قبل ما تبعت الرسايل القديمة');
+        }
+        $state = self::historyState($me['id'], $conversationId, $userId);
+        Db::asOwner(function (PDO $pdo) use ($conversationId, $userId): void {
+            $pdo->prepare('update members set history_from = null where conversation_id = :c and user_id = :u')
+                ->execute([':c' => $conversationId, ':u' => $userId]);
+        });
+        Http::json(['ok' => true, 'shared_count' => $state['hidden_message_count']]);
+    }
+
+    private static function historyState(string $meId, string $conversationId, string $userId): array
+    {
+        if (!preg_match('/^[0-9a-fA-F-]{36}$/', $userId)) {
+            Http::error(422, 'bad_user', 'العضو ده مش صح');
+        }
+        return Db::asUser($meId, function (PDO $pdo) use ($conversationId, $userId): array {
+            Guard::admin($pdo, $conversationId);
+            $st = $pdo->prepare(
+                'select m.history_from, p.display_name from members m join profiles p on p.id = m.user_id
+                 where m.conversation_id = :c and m.user_id = :u'
+            );
+            $st->execute([':c' => $conversationId, ':u' => $userId]);
+            $row = $st->fetch();
+            if ($row === false) {
+                Http::error(404, 'not_found', 'العضو ده مش في المحادثة');
+            }
+            if ($row['history_from'] === null) {
+                Http::error(422, 'nothing_to_share', 'العضو ده شايف كل الرسايل أصلاً');
+            }
+            $st = $pdo->prepare(
+                'select count(*) as n, min(created_at) as first_at, max(created_at) as last_at from messages
+                 where conversation_id = :c and event is null and deleted_at is null and created_at < :from'
+            );
+            $st->execute([':c' => $conversationId, ':from' => $row['history_from']]);
+            $c = $st->fetch();
+            return [
+                'user_id' => $userId,
+                'display_name' => $row['display_name'],
+                'hidden_message_count' => (int) $c['n'],
+                'from' => $c['first_at'],
+                'to' => $c['last_at'],
+            ];
+        });
     }
 }
