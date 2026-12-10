@@ -564,6 +564,7 @@ final class ChatsController
         }
         $body = Http::body();
         $userId = Http::requireString($body, 'user_id', 40);
+        self::assertAdmin($me['id'], $conversationId);
         if (($body['confirm'] ?? false) !== true) {
             Http::error(422, 'confirm_required', 'لازم تأكد قبل ما تشارك الرسايل القديمة');
         }
@@ -633,6 +634,7 @@ final class ChatsController
         if (!preg_match('/^[0-9a-fA-F-]{36}$/', $userId)) {
             Http::error(422, 'bad_user', 'العضو ده مش صح');
         }
+        self::assertAdmin($me['id'], $conversationId);
         $removed = Db::asUser($me['id'], function (PDO $pdo) use ($conversationId, $userId): int {
             Guard::admin($pdo, $conversationId);
             $st = $pdo->prepare('select count(*) from shared_history where conversation_id = :c and user_id = :u');
@@ -646,6 +648,14 @@ final class ChatsController
         Http::json(['ok' => true, 'revoked_count' => $removed]);
     }
 
+    /** Admin only, checked before anything else so a non-admin never gets a useful answer. */
+    private static function assertAdmin(string $meId, string $conversationId): void
+    {
+        Db::asUser($meId, function (PDO $pdo) use ($conversationId): void {
+            Guard::admin($pdo, $conversationId);
+        });
+    }
+
     /** @return array{from: string, to: string} wall-clock bounds, empty for "everything before the cutoff" */
     private static function historyRange(?string $from, ?string $to): array
     {
@@ -656,11 +666,12 @@ final class ChatsController
                 $clean[$key] = '';
                 continue;
             }
-            $ts = strtotime($value);
-            if ($ts === false) {
+            try {
+                $when = new DateTimeImmutable($value);
+            } catch (Throwable $e) {
                 Http::error(422, 'bad_range', 'المدى الزمني ده مش صح');
             }
-            $clean[$key] = gmdate('Y-m-d\TH:i:s\Z', $ts);
+            $clean[$key] = $when->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d\TH:i:s.u\Z');
         }
         if ($clean['from'] !== '' && $clean['to'] !== '' && strcmp($clean['from'], $clean['to']) > 0) {
             Http::error(422, 'bad_range', 'بداية المدى بعد نهايته');

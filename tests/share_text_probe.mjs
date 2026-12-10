@@ -19,14 +19,18 @@ async function call(tok, method, path, body) {
 }
 const me = async (tok) => (await call(tok, 'GET', '/api/me')).j?.user?.id;
 const msgs = async (tok, g) => (await call(tok, 'GET', `/api/chats/${g}/messages?limit=50`)).j?.messages || [];
+// Join/leave notices are rows too; only real messages count as history.
+const real = (rows) => rows.filter((m) => m.kind !== 'event');
 
 const [memberId, otherId] = [await me(M), await me(O)];
 check('member and other ids resolve', !!memberId && !!otherId);
 
 // A group with old text and one old image, then both members join: both start cut off.
-const made = await call(A, 'POST', '/api/chats/group', { title: 'probe text share', member_ids: [] });
+// The group needs one member to exist, so it starts with the other account and drops them again.
+const made = await call(A, 'POST', '/api/chats/group', { title: 'probe text share', member_ids: [otherId] });
 const G = made.j?.conversation_id;
 check('group created', made.s < 300 && !!G, `status=${made.s}`);
+await call(A, 'DELETE', `/api/chats/${G}/members/${otherId}`);
 await call(A, 'POST', `/api/chats/${G}/messages`, { body: 'old one' });
 await call(A, 'POST', `/api/chats/${G}/messages`, { body: 'old two' });
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
@@ -46,11 +50,11 @@ const oldRows = await msgs(A, G);
 const oldText = oldRows.filter((m) => !m.image_url && m.body);
 check('three old text messages and one old image exist', oldText.length === 3 && oldRows.some((m) => m.image_url), `text=${oldText.length}`);
 
-for (const tok of [M, O]) {
+for (const tok of [M]) {
   const code = (await call(A, 'GET', `/api/chats/${G}/invite`)).j?.code;
   await call(tok, 'POST', `/api/invites/${code}/join`, {});
 }
-check('new member starts with no old messages', (await msgs(M, G)).length === 0);
+check('new member starts with no old messages', real(await msgs(M, G)).length === 0);
 
 // 1. Denial.
 check('non-admin cannot preview (403)', (await call(M, 'GET', `/api/chats/${G}/history/share?user_id=${otherId}`)).s === 403);
@@ -75,26 +79,26 @@ await call(O, 'POST', `/api/invites/${code2}/join`, {});
 const staleMember = await call(A, 'POST', `/api/chats/${G}/history/share`, { user_id: memberId, confirm: true, scope_token: p.scope_token });
 check('another member joining invalidates the confirmation (409)', staleMember.s === 409 && staleMember.j?.error?.code === 'scope_changed', `status=${staleMember.s}`);
 check('the refusal returns the fresh preview', !!staleMember.j?.error?.preview?.scope_token);
-check('member still sees nothing after the refusal', (await msgs(M, G)).length === 0);
+check('member still sees nothing after the refusal', real(await msgs(M, G)).length === 0);
 
 // 5. A fresh preview confirms, and only for that member.
 const fresh = (await call(A, 'GET', `/api/chats/${G}/history/share?user_id=${memberId}`)).j;
 const shared = await call(A, 'POST', `/api/chats/${G}/history/share`, { user_id: memberId, confirm: true, scope_token: fresh.scope_token });
 check('fresh confirmation shares the text', shared.s === 200 && shared.j?.shared_count === 3, `status=${shared.s} count=${shared.j?.shared_count}`);
-const memberView = await msgs(M, G);
+const memberView = real(await msgs(M, G));
 check('member now sees exactly the three old texts', memberView.length === 3 && memberView.every((m) => m.shared === true), `count=${memberView.length}`);
-check('the old image stays hidden from the member', !memberView.some((m) => m.image_url || m.body === '' && !m.body), '');
+check('the old image stays hidden from the member', !memberView.some((m) => m.image_url));
 check('member search finds shared text', ((await call(M, 'GET', `/api/chats/${G}/search?q=old two`)).j?.messages || []).length === 1);
 
 // 6. Other members get nothing.
-check('other member still sees nothing', (await msgs(O, G)).length === 0);
+check('other member still sees nothing', real(await msgs(O, G)).length === 0);
 const info = (await call(A, 'GET', `/api/chats/${G}`)).j?.members || [];
 check('other member still shows as history hidden', info.find((m) => m.user_id === otherId)?.history_hidden === true);
 check('shared member still shows a cutoff', info.find((m) => m.user_id === memberId)?.history_hidden === true);
 
 // 7. The cutoff still applies to everything outside the grant.
 await call(A, 'POST', `/api/chats/${G}/messages`, { body: 'after the share' });
-const later = await msgs(M, G);
+const later = real(await msgs(M, G));
 check('new messages arrive as normal, not shared', later.some((m) => m.body === 'after the share' && m.shared === false));
 
 // 8. Revoking takes it back.
