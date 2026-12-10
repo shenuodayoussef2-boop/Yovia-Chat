@@ -539,38 +539,142 @@ final class ChatsController
         Http::json(['ok' => true, 'only_admins_post' => $value]);
     }
 
-    /** GET /api/chats/{id}/history/share?user_id= : what an admin would be sharing, nothing is sent. */
+    /** GET /api/chats/{id}/history/share?user_id=&from=&to= : exactly what an admin would share, nothing is sent. */
     public static function historyPreview(string $conversationId): never
     {
         $me = Auth::user();
+        if (!HistoryScope::allowed($me)) {
+            Http::error(404, 'not_found', 'الصفحة دي مش موجودة');
+        }
         $userId = (string) Http::query('user_id', '');
-        $data = self::historyState($me['id'], $conversationId, $userId);
-        Http::json($data);
+        $range = self::historyRange(Http::query('from'), Http::query('to'));
+        $state = self::historyState($me['id'], $conversationId, $userId, $range);
+        $out = $state['public'];
+        $out['scope_token'] = HistoryScope::token($state['scope']);
+        $out['expires_in'] = HistoryScope::PREVIEW_SECONDS;
+        Http::json($out);
     }
 
-    /** POST /api/chats/{id}/history/share {user_id, confirm:true} : admin gives one member the old history. */
+    /** POST /api/chats/{id}/history/share {user_id, confirm:true, scope_token} : share exactly the reviewed text. */
     public static function historyShare(string $conversationId): never
     {
         $me = Auth::user();
+        if (!HistoryScope::allowed($me)) {
+            Http::error(404, 'not_found', 'الصفحة دي مش موجودة');
+        }
         $body = Http::body();
         $userId = Http::requireString($body, 'user_id', 40);
         if (($body['confirm'] ?? false) !== true) {
-            Http::error(422, 'confirm_required', 'لازم تأكد قبل ما تبعت الرسايل القديمة');
+            Http::error(422, 'confirm_required', 'لازم تأكد قبل ما تشارك الرسايل القديمة');
         }
-        $state = self::historyState($me['id'], $conversationId, $userId);
-        Db::asOwner(function (PDO $pdo) use ($conversationId, $userId): void {
-            $pdo->prepare('update members set history_from = null where conversation_id = :c and user_id = :u')
+        $token = (string) ($body['scope_token'] ?? '');
+        if ($token === '') {
+            Http::error(422, 'preview_required', 'افتح معاينة الرسايل القديمة الأول، وبعدين أكد');
+        }
+        $scope = HistoryScope::read($token);
+        if ($scope === null || ($scope['user'] ?? '') !== $userId || ($scope['conversation'] ?? '') !== $conversationId) {
+            Http::error(422, 'preview_invalid', 'المعاينة دي مش صح، اعملها من جديد');
+        }
+        // The reviewed range travels inside the token, so the same set is derived again here.
+        $range = [
+            'from' => (string) ($scope['range_from'] ?? ''),
+            'to' => (string) ($scope['range_to'] ?? ''),
+        ];
+        $state = self::historyState($me['id'], $conversationId, $userId, $range);
+        $checked = HistoryScope::check($token, $state['scope']);
+        if ($checked === 'expired') {
+            Http::error(409, 'preview_expired', 'المعاينة دي قديمة، اعمل معاينة تانية', ['preview' => $state['public']]);
+        }
+        if ($checked === 'changed') {
+            Http::error(409, 'scope_changed', 'اللي هيتشارك اتغير بعد المعاينة. راجع المعاينة تاني قبل ما تأكد', ['preview' => $state['public']]);
+        }
+        if ($checked !== 'ok') {
+            Http::error(422, 'preview_invalid', 'المعاينة دي مش صح، اعملها من جديد');
+        }
+        $rows = $state['rows'];
+        $cutoff = $state['cutoff'];
+        $digest = $state['scope']['set'];
+        Db::asOwner(function (PDO $pdo) use ($conversationId, $userId, $me, $cutoff, $digest, $rows): void {
+            $pdo->prepare('delete from shared_history where conversation_id = :c and user_id = :u')
                 ->execute([':c' => $conversationId, ':u' => $userId]);
+            $ins = $pdo->prepare(
+                'insert into shared_history (conversation_id, message_id, user_id, granted_by, member_history_from, set_digest)
+                 values (:c, :m, :u, :by, :hf, :digest)
+                 on conflict (message_id, user_id) do update set granted_at = now()'
+            );
+            foreach ($rows as $row) {
+                $ins->execute([
+                    ':c' => $conversationId,
+                    ':m' => $row['id'],
+                    ':u' => $userId,
+                    ':by' => $me['id'],
+                    ':hf' => $cutoff,
+                    ':digest' => $digest,
+                ]);
+            }
         });
-        Http::json(['ok' => true, 'shared_count' => $state['hidden_message_count']]);
+        Http::json([
+            'ok' => true,
+            'text_only' => true,
+            'shared_count' => count($rows),
+            'attachments_excluded' => $state['public']['attachments_excluded'],
+        ]);
     }
 
-    private static function historyState(string $meId, string $conversationId, string $userId): array
+    /** POST /api/chats/{id}/history/revoke {user_id} : take a shared block back. */
+    public static function historyRevoke(string $conversationId): never
+    {
+        $me = Auth::user();
+        if (!HistoryScope::allowed($me)) {
+            Http::error(404, 'not_found', 'الصفحة دي مش موجودة');
+        }
+        $body = Http::body();
+        $userId = Http::requireString($body, 'user_id', 40);
+        if (!preg_match('/^[0-9a-fA-F-]{36}$/', $userId)) {
+            Http::error(422, 'bad_user', 'العضو ده مش صح');
+        }
+        $removed = Db::asUser($me['id'], function (PDO $pdo) use ($conversationId, $userId): int {
+            Guard::admin($pdo, $conversationId);
+            $st = $pdo->prepare('select count(*) from shared_history where conversation_id = :c and user_id = :u');
+            $st->execute([':c' => $conversationId, ':u' => $userId]);
+            return (int) $st->fetchColumn();
+        });
+        Db::asOwner(function (PDO $pdo) use ($conversationId, $userId): void {
+            $pdo->prepare('delete from shared_history where conversation_id = :c and user_id = :u')
+                ->execute([':c' => $conversationId, ':u' => $userId]);
+        });
+        Http::json(['ok' => true, 'revoked_count' => $removed]);
+    }
+
+    /** @return array{from: string, to: string} wall-clock bounds, empty for "everything before the cutoff" */
+    private static function historyRange(?string $from, ?string $to): array
+    {
+        $clean = [];
+        foreach (['from' => $from, 'to' => $to] as $key => $value) {
+            $value = trim((string) $value);
+            if ($value === '') {
+                $clean[$key] = '';
+                continue;
+            }
+            $ts = strtotime($value);
+            if ($ts === false) {
+                Http::error(422, 'bad_range', 'المدى الزمني ده مش صح');
+            }
+            $clean[$key] = gmdate('Y-m-d\TH:i:s\Z', $ts);
+        }
+        if ($clean['from'] !== '' && $clean['to'] !== '' && strcmp($clean['from'], $clean['to']) > 0) {
+            Http::error(422, 'bad_range', 'بداية المدى بعد نهايته');
+        }
+        return $clean;
+    }
+
+    /** @return array{public: array, scope: array, rows: array, cutoff: string} */
+    private static function historyState(string $meId, string $conversationId, string $userId, array $range): array
     {
         if (!preg_match('/^[0-9a-fA-F-]{36}$/', $userId)) {
             Http::error(422, 'bad_user', 'العضو ده مش صح');
         }
-        return Db::asUser($meId, function (PDO $pdo) use ($conversationId, $userId): array {
+        return Db::asUser($meId, function (PDO $pdo) use ($conversationId, $userId, $meId, $range): array {
             Guard::admin($pdo, $conversationId);
             $st = $pdo->prepare(
                 'select m.history_from, p.display_name from members m join profiles p on p.id = m.user_id
@@ -582,20 +686,83 @@ final class ChatsController
                 Http::error(404, 'not_found', 'العضو ده مش في المحادثة');
             }
             if ($row['history_from'] === null) {
-                Http::error(422, 'nothing_to_share', 'العضو ده شايف كل الرسايل أصلاً');
+                Http::error(422, 'nothing_to_share', 'العضو ده شايف الرسايل القديمة أصلاً');
             }
-            $st = $pdo->prepare(
-                'select count(*) as n, min(created_at) as first_at, max(created_at) as last_at from messages
-                 where conversation_id = :c and event is null and deleted_at is null and created_at < :from'
+            $cutoff = (string) $row['history_from'];
+
+            $bounds = ' and m.created_at < :cutoff';
+            $params = [':c' => $conversationId, ':cutoff' => $cutoff];
+            if ($range['from'] !== '') {
+                $bounds .= ' and m.created_at >= :from_ts';
+                $params[':from_ts'] = $range['from'];
+            }
+            if ($range['to'] !== '') {
+                $bounds .= ' and m.created_at <= :to_ts';
+                $params[':to_ts'] = $range['to'];
+            }
+
+            $text = $pdo->prepare(
+                'select m.id, m.created_at, m.body from messages m
+                 where m.conversation_id = :c and m.event is null and m.deleted_at is null'
+                . $bounds
+                . ' and m.image_path is null and m.file_path is null and not m.sticker
+                 order by m.created_at asc'
             );
-            $st->execute([':c' => $conversationId, ':from' => $row['history_from']]);
-            $c = $st->fetch();
+            $text->execute($params);
+            $rows = $text->fetchAll();
+            if ($rows === []) {
+                Http::error(422, 'nothing_to_share', 'مفيش رسايل نصية في المدى ده تتشارك');
+            }
+
+            $skipped = $pdo->prepare(
+                'select count(*) from messages m
+                 where m.conversation_id = :c and m.event is null and m.deleted_at is null'
+                . $bounds
+                . ' and (m.image_path is not null or m.file_path is not null or m.sticker)'
+            );
+            $skipped->execute($params);
+            $attachments = (int) $skipped->fetchColumn();
+
+            $members = $pdo->prepare(
+                'select user_id, role, joined_at, deleted_at, history_from from members where conversation_id = :c'
+            );
+            $members->execute([':c' => $conversationId]);
+            $memberRows = $members->fetchAll();
+
+            $sample = [];
+            foreach (array_slice($rows, 0, 3) as $one) {
+                $sample[] = ['at' => (string) $one['created_at'], 'body' => mb_substr((string) $one['body'], 0, 120)];
+            }
+            $first = (string) $rows[0]['created_at'];
+            $last = (string) $rows[count($rows) - 1]['created_at'];
+
             return [
-                'user_id' => $userId,
-                'display_name' => $row['display_name'],
-                'hidden_message_count' => (int) $c['n'],
-                'from' => $c['first_at'],
-                'to' => $c['last_at'],
+                'public' => [
+                    'user_id' => $userId,
+                    'display_name' => (string) $row['display_name'],
+                    'text_only' => true,
+                    'message_count' => count($rows),
+                    'attachments_excluded' => $attachments,
+                    'from' => $first,
+                    'to' => $last,
+                    'range' => $range,
+                    'sample' => $sample,
+                    'notice' => 'المشاركة دي نص بس: الصور والملفات والاستيكرات القديمة مش هتتشارك.',
+                ],
+                'scope' => [
+                    'conversation' => $conversationId,
+                    'admin' => $meId,
+                    'user' => $userId,
+                    'range_from' => $range['from'],
+                    'range_to' => $range['to'],
+                    'first' => $first,
+                    'last' => $last,
+                    'count' => (string) count($rows),
+                    'set' => HistoryScope::digest($rows),
+                    'members' => HistoryScope::membershipDigest($memberRows, $userId),
+                ],
+                'rows' => $rows,
+                'cutoff' => $cutoff,
             ];
         });
     }
