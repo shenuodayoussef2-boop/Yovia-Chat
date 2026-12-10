@@ -104,6 +104,7 @@
     chat: function (id) { return request('GET', '/api/chats/' + id); },
     openDirect: function (userId) { return request('POST', '/api/chats/direct', { user_id: userId }); },
     createGroup: function (body) { return request('POST', '/api/chats/group', body); },
+    groupSettings: function (id, body) { return request('POST', '/api/chats/' + id + '/settings', body); },
     invite: function (id) { return request('GET', '/api/chats/' + id + '/invite'); },
     resetInvite: function (id) { return request('POST', '/api/chats/' + id + '/invite/reset'); },
     leaveChat: function (id) { return request('POST', '/api/chats/' + id + '/leave'); },

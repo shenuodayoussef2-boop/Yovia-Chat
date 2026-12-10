@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/yovia.css?v=70">
+<link rel="stylesheet" href="assets/css/yovia.css?v=71">
 </head>
 <body>
 
@@ -136,6 +136,7 @@
           <svg viewBox="0 0 24 24" fill="currentColor"><path d="M3.4 20.4 21 12 3.4 3.6 3.4 10l12 2-12 2z"/></svg>
         </button>
       </form>
+      <div class="composer-closed" id="composer-closed" hidden>الجروب مقفول للإرسال. الأدمن بس هو اللي يبعت.</div>
     </section>
 
     <!-- ================= status ================= -->
@@ -342,7 +343,7 @@
         <button class="icon-btn" type="button" data-back aria-label="رجوع">
           <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg>
         </button>
-        <span class="sheet-title">جروب جديد</span>
+        <span class="sheet-title" id="groupnew-title">جروب جديد</span>
         <span class="sheet-spacer"></span>
       </header>
       <div class="account-scroll">
@@ -422,6 +423,14 @@
               <span class="row-txt">
                 <span class="row-title">جروب جديد</span>
                 <span class="row-sub">اسم الجروب والأعضاء</span>
+              </span>
+              <span class="row-end"><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg></span>
+            </button>
+            <button class="row" type="button" id="new-announcement">
+              <span class="row-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10v4a1 1 0 0 0 1 1h2l5 4V5L7 9H5a1 1 0 0 0-1 1z"/><path d="M16 9a4 4 0 0 1 0 6"/></svg></span>
+              <span class="row-txt">
+                <span class="row-title">جروب إعلانات</span>
+                <span class="row-sub">الأدمن بس هو اللي يبعت</span>
               </span>
               <span class="row-end"><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg></span>
             </button>
@@ -844,11 +853,11 @@
 </div>
 
 <script>window.YOVIA_API_URL = window.location.origin;</script>
-<script src="assets/js/push.js?v=70"></script>
-<script src="assets/js/qrcode.js?v=70"></script>
-    <script src="assets/js/i18n.js?v=70"></script>
-    <script src="assets/js/sounds.js?v=70"></script>
-    <script src="assets/js/api.js?v=70"></script>
-<script src="assets/js/app.js?v=70"></script>
+<script src="assets/js/push.js?v=71"></script>
+<script src="assets/js/qrcode.js?v=71"></script>
+    <script src="assets/js/i18n.js?v=71"></script>
+    <script src="assets/js/sounds.js?v=71"></script>
+    <script src="assets/js/api.js?v=71"></script>
+<script src="assets/js/app.js?v=71"></script>
 </body>
 </html>

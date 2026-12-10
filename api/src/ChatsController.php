@@ -118,7 +118,7 @@ final class ChatsController
         $me = Auth::user();
         $chats = Db::asUser($me['id'], function (PDO $pdo) use ($me): array {
             $st = $pdo->prepare(
-                "select c.id, c.kind, c.title, c.photo_path, c.updated_at,
+                "select c.id, c.kind, c.title, c.photo_path, c.updated_at, c.only_admins_post, me.role as my_role,
                         me.last_read_at, me.muted, me.muted_until, me.archived_at,
                         case when c.kind = 'direct' then other.display_name else c.title end as display_name,
                         case when c.kind = 'direct' then other.avatar_path else c.photo_path end as display_avatar,

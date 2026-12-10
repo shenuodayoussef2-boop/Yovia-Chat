@@ -634,6 +634,10 @@
 
   /* Second pass: the wording that was still Arabic in English mode. */
   var MORE = {
+    "جروب إعلانات": "Announcements group",
+    "الأدمن بس هو اللي يبعت": "Only admins can send",
+    "الجروب مقفول للإرسال. الأدمن بس هو اللي يبعت.": "This group is closed for sending. Only admins can send.",
+    "الأدمن بس هو اللي يبعت في الجروب ده": "Only admins can send messages in this group",
     "مفيش استيكرات لسه. اضغط \"أضف استيكر من جهازك\" واختار ملف webp أو png أو gif.": "No stickers yet. Tap \"Add a sticker from your device\" and pick a webp, png or gif file.",
     "اتحفظ. اقفل الصفحة وارجع للتطبيق.": "Saved. Close the page and go back to the app.",
     "ما وصلناش للسيرفر، جرب تاني.": "Could not reach the server, try again.",

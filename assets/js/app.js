@@ -3052,6 +3052,7 @@
     groupExtra = [];
     groupAddName.value = '';
     draftGroupPhoto = null;
+    document.getElementById('groupnew-title').textContent = groupKind === 'announcement' ? L('جروب إعلانات', 'Announcements group') : L('جروب جديد', 'New group');
     paintGroupAvatar();
     paintGroupMembers();
   }
@@ -3065,11 +3066,39 @@
     paintGroupMembers();
   }
 
+  var groupKind = 'normal';
+
+  function createServerGroup(name, members) {
+    var ids = [];
+    var lookups = [];
+    members.forEach(function (n) {
+      var direct = state.conversations.filter(function (c) { return c.server && !c.isGroup && c.otherId && c.name === n; })[0];
+      if (direct) { ids.push(direct.otherId); return; }
+      lookups.push(YoviaApi.users(n).then(function (res) {
+        var key = String(n).trim().replace(/^@/, '').toLowerCase();
+        var hits = ((res && res.users) || []).filter(function (u) {
+          return !u.is_assistant && ((u.username || '').toLowerCase() === key || (u.display_name || '').toLowerCase() === key || u.phone === n);
+        });
+        if (hits.length !== 1) throw new Error(L('مش لاقي «' + n + '» أو في أكتر من واحد بنفس الاسم', 'Could not find a single person for "' + n + '"'));
+        ids.push(hits[0].id);
+      }));
+    });
+    return Promise.all(lookups).then(function () {
+      return YoviaApi.createGroup({ title: name, member_ids: ids.filter(function (v, i, a) { return a.indexOf(v) === i; }), only_admins_post: groupKind === 'announcement' });
+    }).then(function (res) {
+      return hydrate().then(function () {
+        window.location.hash = '#/chat/' + res.conversation_id;
+        toast(L('الجروب اتعمل', 'Group created'));
+      });
+    }).catch(function (e) { toast(e.message || L('مش قادر أعمل الجروب', 'Could not create the group')); });
+  }
+
   function createGroupNow() {
     var name = groupNameEl.value.trim();
     var members = Object.keys(groupSelected);
     if (!name) { groupNameEl.focus(); toast('اكتب اسم الجروب'); return; }
     if (!members.length) { toast('اختار عضو واحد على الأقل'); return; }
+    if (server.on && window.YoviaApi && YoviaApi.token()) { createServerGroup(name, members); return; }
     var conv = {
       id: uid(),
       name: name,
@@ -3114,6 +3143,8 @@
       if (location.hash !== '#/group/' + id) return;
       var members = (res && res.members) || [];
       var isAdmin = !!(res && res.is_admin);
+      conv.isAdmin = isAdmin;
+      conv.onlyAdmins = !!(res && res.conversation && res.conversation.only_admins_post);
       document.getElementById('gi-sub').textContent = L('جروب · ' + members.length + ' أعضاء', 'Group · ' + members.length + ' members');
       var html = head.replace('id="gi-sub"></div>', 'id="gi-sub">' + L('جروب · ' + members.length + ' أعضاء', 'Group · ' + members.length + ' members') + '</div>');
       if (isAdmin) {
@@ -3126,7 +3157,11 @@
           '</div>' +
           '<div class="invite-note">' + L('أي حد معاه اللينك يقدر يدخل الجروب. لو عملت لينك جديد، القديم بيقف.', 'Anyone with the link can join this group. Resetting the link stops the old one.') + '</div></div></div>';
       }
-      html += '<div class="list-section"><div class="section-label">' + L('الأعضاء', 'Members') + '</div><div class="rows">' +
+      html += '<div class="list-section"><div class="section-label">' + L('إعدادات الجروب', 'Group settings') + '</div><div class="rows">' +
+        '<div class="row"><span class="row-txt"><span class="row-title">' + L('الأدمن بس يبعت رسايل', 'Only admins can send messages') + '</span>' +
+        '<span class="row-sub">' + (isAdmin ? L('الباقي يقروا بس', 'Everyone else can only read') : (conv.onlyAdmins ? L('مقفول للإرسال', 'Closed for sending') : L('الكل يقدر يبعت', 'Everyone can send'))) + '</span></span>' +
+        '<span class="row-end">' + (isAdmin ? '<button class="switch" type="button" role="switch" aria-checked="' + (conv.onlyAdmins ? 'true' : 'false') + '" data-gs="only-admins"><span class="sr-only"></span></button>' : '') + '</span></div></div></div>' +
+        '<div class="list-section"><div class="section-label">' + L('الأعضاء', 'Members') + '</div><div class="rows">' +
         members.map(function (m) {
           var me = server.user && m.user_id === server.user.id;
           return rowHtml(esc(m.display_name || L('عضو', 'Member')) + (me ? ' ' + L('(أنت)', '(you)') : ''),
@@ -3135,6 +3170,15 @@
         '<div class="list-section"><button class="btn btn-block btn-danger" type="button" id="gi-leave">' + L('اخرج من الجروب', 'Leave group') + '</button></div>';
       body.innerHTML = html;
 
+      var sw = body.querySelector('[data-gs="only-admins"]');
+      if (sw) sw.addEventListener('click', function () {
+        var next = sw.getAttribute('aria-checked') !== 'true';
+        YoviaApi.groupSettings(id, { only_admins_post: next }).then(function (r) {
+          conv.onlyAdmins = !!r.only_admins_post;
+          sw.setAttribute('aria-checked', conv.onlyAdmins ? 'true' : 'false');
+          toast(conv.onlyAdmins ? L('الجروب بقى للأدمن بس', 'Only admins can send now') : L('الكل يقدر يبعت', 'Everyone can send'));
+        }).catch(function (e) { toast(e.message || ''); });
+      });
       document.getElementById('gi-leave').addEventListener('click', function () {
         if (!window.confirm(L('تخرج من الجروب ده؟', 'Leave this group?'))) return;
         YoviaApi.leaveChat(id).then(function () {
@@ -3211,6 +3255,12 @@
 
   document.getElementById('new-group').addEventListener('click', function () {
     closeSheet();
+    groupKind = 'normal';
+    window.location.hash = '#/group/new';
+  });
+  document.getElementById('new-announcement').addEventListener('click', function () {
+    closeSheet();
+    groupKind = 'announcement';
     window.location.hash = '#/group/new';
   });
   document.getElementById('group-add').addEventListener('click', addGroupMember);
@@ -3473,6 +3523,8 @@
       }
       conv.muted = !!chat.muted;
       conv.archived = !!chat.archived;
+    conv.onlyAdmins = !!chat.only_admins_post;
+    conv.isAdmin = chat.my_role === 'admin';
       conv.otherId = chat.other_user_id || conv.otherId || null;
       conv.name = chat.display_name || chat.title || conv.name;
       conv.isGroup = chat.kind === 'group';
@@ -4149,6 +4201,10 @@
     if (!note) return;
     var blocked = !!(conv && conv.otherId && state.blocked && state.blocked.indexOf(conv.otherId) !== -1);
     note.hidden = !blocked;
+    var closed = !!(conv && conv.isGroup && conv.onlyAdmins && !conv.isAdmin);
+    var closedEl = document.getElementById('composer-closed');
+    if (closedEl) closedEl.hidden = !closed;
+    if (composer) composer.hidden = closed;
   }
 
   if (document.getElementById('blocked-unblock')) {

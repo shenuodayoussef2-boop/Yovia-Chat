@@ -1361,3 +1361,6 @@ html[dir="ltr"] svg.chev { transform: scaleX(-1); }
 .btn-ghost { background: transparent; color: inherit; border: 1px solid var(--muted); }
 .invite-note { margin-top: 8px; font-size: 11.5px; color: var(--muted); }
 .btn-danger { background: #c4453b; color: #fff; }
+
+.composer-closed { padding: 14px 16px; text-align: center; font-size: 13px; color: var(--muted); border-top: 1px solid rgba(255,255,255,.08); }
+.switch-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 16px; }
