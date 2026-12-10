@@ -588,7 +588,7 @@ final class MessagesController
     private static function replyPreview(PDO $pdo, string $messageId): ?array
     {
         $st = $pdo->prepare(
-            'select m.body, m.image_path, m.deleted_at, p.display_name
+            'select m.body, m.image_path, m.file_name, m.deleted_at, p.display_name
              from messages m join profiles p on p.id = m.sender_id
              where m.id = :id'
         );
