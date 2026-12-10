@@ -1353,9 +1353,9 @@ body #status-views-sheet { z-index: 55; }
 /* Arrows are drawn for the Arabic reading order; in English they point the other way. */
 html[dir="ltr"] svg.chev { transform: scaleX(-1); }
 
-.sys-notice { margin: 8px auto 10px; padding: 4px 12px; max-width: 86%; background: var(--gold-soft); border-radius: 999px; line-height: 1.5; }
+.sys-notice { width: fit-content; margin: 8px auto 10px; padding: 4px 14px; max-width: 86%; background: rgba(255,255,255,.07); color: var(--muted); border-radius: 999px; line-height: 1.5; }
 .invite-box { padding: 4px 16px 0; }
-.invite-url { direction: ltr; text-align: left; font-size: 12px; word-break: break-all; padding: 10px 12px; border-radius: 12px; background: var(--gold-soft); user-select: all; }
+.invite-url { direction: ltr; text-align: left; font-size: 12px; word-break: break-all; padding: 10px 12px; border-radius: 12px; background: rgba(255,255,255,.07); color: inherit; user-select: all; }
 .invite-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
 .invite-actions .btn { margin-top: 0; }
 .btn-ghost { background: transparent; color: inherit; border: 1px solid var(--muted); }
